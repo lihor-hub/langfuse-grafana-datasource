@@ -12,7 +12,8 @@ close issues manually or merge without maintainer authorization.
 The isolated branch is based on PR #72 commit
 `f4d495815767f2926e8a5b3e09b2de617b070e2f`, including current main at
 `fe5ba9b2cb2c5559e561a93d7000baf7c3790d30`. Integrate **#71, then #72, then this
-PR** (retarget this PR to main after #72). At preparation time #71 and #72 are
+PR**. This PR targets main to run its normal CI; its inherited #72 diff drops
+out after that prerequisite is merged. At preparation time #71 and #72 are
 open; #72 supplies the durable real-host #2 checkpoint. The other explicit
 blockers (#7, #13 and #14) are closed. No merge or direct issue closure is performed here.
 The [original #67 audit](delivery-issues.md) is historical; its missing fresh
