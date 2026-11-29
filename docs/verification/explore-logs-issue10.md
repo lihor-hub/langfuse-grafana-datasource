@@ -11,11 +11,15 @@ provisioning; it introduces no plugin runtime or user-facing feature changes.
 No feature changelog entry is therefore needed.
 
 Issue #10 explicitly depends on #9. [PR #70](https://github.com/lihor-hub/langfuse-grafana-datasource/pull/70)
-implements #65/#9's approved observation pagination correction but is **open and
-unmerged at this audit**. This independent test branch does not include or
-require its code: each browser query is restricted to one SPAN. The #10 PR must
-not be treated as proof that #9 is already merged; merge order remains #70,
-then the #10 acceptance PR. No merges are performed by this work.
+was open at this audit's start and is now **merged**, with issue #9 closed.
+The #10 branch includes current main
+`fe5ba9b2cb2c5559e561a93d7000baf7c3790d30` through a non-rewriting reconciliation
+merge. The sole conflict was this audit family's follow-up introductions;
+resolution retains both the #10 browser evidence and PR #70's approved #65/#9
+pagination evidence. No tests or runtime behavior were dropped or newly changed.
+The new label/link scenarios remain restricted to one SPAN; the full CI matrix
+also retains PR #70's request-budget scenarios. Final tested HEAD and check URLs
+belong in the PR body. This branch reconciliation does not merge the PR into main.
 
 ## Criterion-level evidence
 

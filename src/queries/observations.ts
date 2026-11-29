@@ -47,6 +47,10 @@ export interface ObservationQueryDefinition {
   filters?: ObservationFilter[];
 }
 export const DEFAULT_OBSERVATIONS_QUERY = JSON.stringify({ fieldGroups: ['basic'], ceiling: 1000 }, null, 2);
+// ADR-0003: bound all pages, including valid empty continuation pages, independently of rows.
+const MAX_OBSERVATION_REQUESTS = 50;
+const REQUEST_BUDGET_NOTICE =
+  'Observation results may be incomplete: stopped after 50 page requests. Narrow the time range or filters.';
 const simpleStrings = [
   'type',
   'name',
@@ -266,8 +270,7 @@ function guardPage(page: unknown, limit: number): asserts page is { data: Observ
     !Array.isArray(page.data) ||
     !object(page.meta) ||
     (page.meta.cursor !== undefined && typeof page.meta.cursor !== 'string') ||
-    page.data.length > limit ||
-    (page.data.length === 0 && Boolean(page.meta.cursor))
+    page.data.length > limit
   ) {
     fail();
   }
@@ -359,9 +362,12 @@ export async function runObservationQuery(
   const seen = new Set<string>();
   let cursor: string | undefined;
   let truncated = false;
+  let requests = 0;
+  let budgetExhausted = false;
   do {
     cancelled(signal);
     const limit = Math.min(1000, ceiling - items.length);
+    requests++;
     const page = await client.listObservations({ ...apiRequest, limit, ...(cursor ? { cursor } : {}) }, signal);
     cancelled(signal);
     guardPage(page, limit);
@@ -380,18 +386,24 @@ export async function runObservationQuery(
       truncated = Boolean(cursor);
       break;
     }
+    if (cursor && requests >= MAX_OBSERVATION_REQUESTS) {
+      budgetExhausted = true;
+      break;
+    }
   } while (cursor);
   const frame =
     observationFormat(definition, request.app) === 'logs'
       ? observationsToLogs(items, definition, target.refId, uiUrl)
       : observationsToTable(items, definition, target.refId, uiUrl);
-  if (truncated) {
+  if (truncated || budgetExhausted) {
     frame.meta = {
       ...frame.meta,
       notices: [
         {
           severity: 'warning',
-          text: `Observation results truncated at the ${ceiling.toLocaleString('en-US')} row ceiling. Narrow filters or raise the ceiling (maximum 5,000).`,
+          text: budgetExhausted
+            ? REQUEST_BUDGET_NOTICE
+            : `Observation results truncated at the ${ceiling.toLocaleString('en-US')} row ceiling. Narrow filters or raise the ceiling (maximum 5,000).`,
         },
       ],
     };

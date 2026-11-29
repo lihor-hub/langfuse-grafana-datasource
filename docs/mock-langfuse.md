@@ -76,6 +76,19 @@ The plugin injects the current Grafana range. Do **not** add `__fixture` or
 | `fixture-histogram-heatmap` | Histogram tuples with row time if query requests timeDimension. |
 | `fixture-histogram-table`   | Same tuples without time if query omits timeDimension.          |
 
+Observation-only pagination selectors also exercise the request budget:
+
+- `fixture-empty-continuation`: empty page, one populated page, final empty
+  page. Continuation cursors are `opaque /+?= page 1` and `opaque /+?= page 2`.
+- `fixture-budget-empty`: endlessly distinct opaque cursors with no rows.
+- `fixture-budget-mixed`: one row on the first page, then empty continuation
+  pages with distinct cursors.
+- `fixture-budget-final`: 49 empty continuation pages, then an empty final page.
+
+These scenarios require valid limits and exact opaque cursor round trips; the
+**client**, not the fixture, must enforce the 50-request budget. Scores and the
+baseline observation fixture are unchanged.
+
 Histogram requests use `aggregation: "histogram"`, `config.bins` and generated
 `histogram_<measure>` response aliases. Values are `[[0,100,3],[100,200,7]]`
 on the first row, with counts incremented on the next row. Bounds are contiguous,

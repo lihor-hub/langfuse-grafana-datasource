@@ -5,9 +5,57 @@
 The independent #10 follow-up adds actual rendered label and usable UI-link
 browser assertions; see [Explore logs acceptance](explore-logs-issue10.md) for
 its criterion map, verified Grafana source seams and synthetic navigation
-boundary. The original audit below remains historical. #9's implementation in
-PR #70 is open/unmerged at the follow-up's start; it must not be reported as an
-already-merged dependency.
+boundary. The original audit below remains historical. PR #70 was open at this
+follow-up's start, but is now merged into main at
+`fe5ba9b2cb2c5559e561a93d7000baf7c3790d30`; issue #9 is closed. The #10 branch
+now includes that main commit through a non-rewriting reconciliation merge.
+Both the #10 label/link scenarios and the approved pagination regressions below
+are retained; final-head CI results are recorded in the #10 PR body.
+
+## Approved #65 / #9 follow-up
+
+The maintainer explicitly approved the fixed 50-request policy before this
+implementation; see [ADR-0003](../adr/0003-observation-request-budget.md) and the
+approval comment on [#65](https://github.com/lihor-hub/langfuse-grafana-datasource/issues/65).
+The follow-up branch starts from `10add172b2daa108e6a4d8a307c11cdbbced2b5f`.
+This section supersedes the historical #9 blocker recorded in the original
+acceptance audit below; #10 was outside that PR #70 change.
+
+- Empty continuation pages are valid and preserve opaque cursors, range,
+  scope, selected fields and AbortSignal across sequential requests.
+- All dispatched pages count toward 50 requests per observation target,
+  independently of its row ceiling. No request 51, retries, settings or probes
+  are added. Scores and Metrics are unchanged.
+- Budget exhaustion below the row ceiling returns collected rows or a valid
+  empty typed frame with a fixed incomplete-results warning. Final-page and
+  row-ceiling semantics are unchanged. Cancellation, repeated cursors,
+  malformed/oversized responses and HTTP failures retain error precedence.
+- `src/queries/observationBudget.test.ts` verifies table/log empty and mixed
+  results, fixed budgets across ceilings 1/1,000/5,000, request-50 final and
+  row-ceiling boundaries, final-request errors and cancellation. The prior
+  `observations.test.ts` invalid-empty-page expectation is replaced with a
+  valid empty → rows → final-empty opaque-cursor regression.
+- `src/mixedQueries.integration.test.ts` verifies successful peer frames and
+  safe notices survive request-50 failures, and incomplete empty results keep
+  both their budget warning and safe peer-error notice. Payload/cursor
+  sentinels do not enter returned metadata.
+- `tests/mock-langfuse/server.test.mjs` verifies actual synthetic HTTP recovery,
+  empty/mixed distinct-cursor chains and final completion at request 50.
+- `tests/e2e/observation-pagination.spec.ts` exercises all four fixture scenarios
+  through the real Grafana proxy, asserting request counts, exact cursors,
+  unchanged filters/groups, rendered rows and visible incomplete-result notices
+  (including the empty-result case). Browser execution is a CI gate; discovery
+  alone is not proof of execution.
+- The original #9 criterion map below still supplies filter/group/ceiling and
+  editor evidence. Together with these regressions, the prior #65 blocker is
+  resolved by the approved policy, not by silently removing a guard.
+
+Only #65 and #9 were closing references for PR #70; #10 is tracked by the
+separate browser-evidence follow-up above.
+Final-head check results belong in the PR body, with the exact tested commit.
+No real hosts/credentials, external service installations or release actions
+are used. The following scope, disposition and check counts are **historical
+PR #69 evidence**, not claims about this follow-up's final-head execution.
 
 ## Original audit scope and disposition
 

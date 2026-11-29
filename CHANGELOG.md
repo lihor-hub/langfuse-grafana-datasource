@@ -17,6 +17,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   compatibility PRs without automatic merging, signing or releases. Activation
   requires the setup to be merged to main; setup can be provisioned paused first.
 
+### Fixed
+
+- Follow valid empty Observations v2 continuation pages without changing opaque
+  cursors. Bound each observation target to 50 page requests independently of
+  its row ceiling; return collected rows (including an empty typed schema) with
+  a visible incomplete-results warning when that budget runs out with a cursor.
+  Final pages, row-ceiling truncation and cancellation/response/HTTP errors keep
+  their existing semantics. Scores, Metrics and connection probes are unchanged.
+
 ## 0.2.1 (2026-11-27)
 
 ### Changed
