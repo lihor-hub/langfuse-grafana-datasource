@@ -78,15 +78,31 @@ for (const { scenario, pages, populated, incomplete, format } of cases) {
         await expect(panel.locator).not.toContainText('demo-span');
       }
       if (incomplete) {
-        const icon = panel.locator.getByTestId('icon-exclamation-triangle').first();
-        await expect(icon).toBeVisible();
-        await icon.hover();
         const notice = page.getByText(warning, { exact: true });
-        // Older hosts use a tooltip; newer PanelChrome may use a status popover.
-        try {
-          await expect(notice).toBeVisible({ timeout: 1500 });
-        } catch {
-          await icon.click();
+        const icon = panel.locator.getByTestId('icon-exclamation-triangle').first();
+        // Grafana 12.3's Icon has no data-testid. Its notice is a tooltip on an
+        // otherwise unlabelled header SVG: hover header icons until the exact
+        // warning is exposed. Never infer success from an icon alone.
+        if (await icon.count()) {
+          await expect(icon).toBeVisible();
+          await icon.hover();
+          // Newer PanelChrome may use a status popover instead of a tooltip.
+          try {
+            await expect(notice).toBeVisible({ timeout: 1500 });
+          } catch {
+            await icon.click();
+          }
+        } else {
+          await expect.poll(() => panel.locator.locator('svg:visible').count()).toBeGreaterThan(0);
+          for (const headerIcon of await panel.locator.locator('svg:visible').all()) {
+            await headerIcon.hover();
+            try {
+              await expect(notice).toBeVisible({ timeout: 1000 });
+              break;
+            } catch {
+              // Try the next header icon, but the final exact-text assertion is mandatory.
+            }
+          }
         }
         await expect(notice).toBeVisible();
       } else {
