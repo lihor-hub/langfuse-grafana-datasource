@@ -134,14 +134,12 @@ test('pseudo postprocessor works with the same fixed i18next instance family Gra
   const i18next = pseudoRequire('i18next').createInstance();
   const Pseudo = require('i18next-pseudo');
   const pseudo = new Pseudo({ languageToPseudo: 'pseudo', enabled: true, wrapped: true });
-  await i18next
-    .use(pseudo)
-    .init({
-      lng: 'pseudo',
-      fallbackLng: 'en-US',
-      postProcess: ['pseudo'],
-      resources: { pseudo: { translation: { greeting: 'Hello world' } } },
-    });
+  await i18next.use(pseudo).init({
+    lng: 'pseudo',
+    fallbackLng: 'en-US',
+    postProcess: ['pseudo'],
+    resources: { pseudo: { translation: { greeting: 'Hello world' } } },
+  });
   const translated = i18next.t('greeting');
   assert.notEqual(translated, 'Hello world');
   assert(translated.startsWith('[') && translated.endsWith(']'));
