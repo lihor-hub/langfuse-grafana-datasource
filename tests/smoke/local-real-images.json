@@ -1,0 +1,9 @@
+{
+  "web": "docker.langfuse.com/langfuse/langfuse@sha256:c31fab4a6e27b6263ca6ae77b9644e95c2546ecaa53bcbc2dc5a79aa89f72c97",
+  "worker": "docker.langfuse.com/langfuse/langfuse-worker@sha256:904542f18910625d2adcee1dfab1115853da030284cc085eae1ca419f6df4eb7",
+  "grafana": "docker.io/grafana/grafana@sha256:1b8b4d34bde1e7c95dd639523a0dab6481f4d4e4b9727022c66f28cf3c708060",
+  "postgres": "docker.io/postgres@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7",
+  "redis": "docker.io/redis@sha256:db5f4f7bb77caf012de2902f3b4667ff020a9e6b67e4216a027b58f72ba90eb4",
+  "clickhouse": "docker.io/clickhouse/clickhouse-server@sha256:6eb24df16477b65c87b772a56eb341a9624529491856c103e74c537db59669f1",
+  "minio": "cgr.dev/chainguard/minio@sha256:88e2b464ffd72f2a5eec94afcbeae1d55f4c42b806389955dac1dcaca6dafd86"
+}

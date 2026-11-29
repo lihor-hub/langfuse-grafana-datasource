@@ -20,6 +20,7 @@
     "test:release-tools": "node --test scripts/release-tools.test.mjs scripts/ftp-compatibility.test.mjs",
     "test:secrets": "node scripts/secret-scan.mjs",
     "smoke:real": "node --test tests/smoke/real-langfuse.test.mjs",
+    "test:local-checkpoint": "node --test scripts/local-real-checkpoint-safety.test.mjs",
     "validate": "node scripts/validate-plugin.mjs",
     "package": "node scripts/package-plugin.mjs",
     "check:repository": "node scripts/validate-repository.mjs",
