@@ -5,16 +5,19 @@ on:
   schedule:
     - cron: '0 0 1 * *' # run once a month on the 1st day
 
-# To use this workflow please create a fine-grained personal access token for your repository with:
-# `contents: read and write`
-# `pull requests: read and write`
-# `workflows: read and write`
+# Checkout uses the read-only GITHUB_TOKEN. Only the updater input receives the PAT.
+permissions:
+  contents: read
+
+# GH_PAT_TOKEN: fine-grained, this repository only, expiring; Contents/PRs/Workflows write.
+# Workflow updates are intentional. See docs/maintainers/workflow-supply-chain.md.
+# This permissions map does NOT constrain the separate PAT's authority.
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: grafana/plugin-actions/create-plugin-update@create-plugin-update/v2.1.1
+      - uses: grafana/plugin-actions/create-plugin-update@bdc3fc5420eca6f498629a8f5d1f43abf0b8ec26 # create-plugin-update/v2.1.1
         with:
-          # Make sure to save the token in your repository secrets as `GH_PAT_TOKEN`
+          node-version: '24' # Match the repository Node engine; do not use the action's Node 20 default.
           token: ${{ secrets.GH_PAT_TOKEN }}
