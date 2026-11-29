@@ -1,6 +1,15 @@
 # Observation and score issue acceptance evidence
 
-## Scope and disposition
+## #10 browser-evidence follow-up
+
+The independent #10 follow-up adds actual rendered label and usable UI-link
+browser assertions; see [Explore logs acceptance](explore-logs-issue10.md) for
+its criterion map, verified Grafana source seams and synthetic navigation
+boundary. The original audit below remains historical. #9's implementation in
+PR #70 is open/unmerged at the follow-up's start; it must not be reported as an
+already-merged dependency.
+
+## Original audit scope and disposition
 
 Audited `origin/main` at `b333f94e5a58dfb9bd8f763be233ff90f43a7ee3`
 against the bodies, comments and labels of issues #3, #9, #10 and #11.
