@@ -11,6 +11,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Add an optional, separately operated Node read-only gateway with independent
+  ingress/upstream credentials, fixed four-GET allowlist, redirect isolation,
+  bounded resources and adversarial synthetic tests. The frontend-only plugin
+  and normal Compose deployment are unchanged. Operators must migrate secrets
+  and enforce network routing; this does not provide field-level privacy.
 - Add locally runnable Grafana/Langfuse stable-release and API-contract watches,
   offline planner/provisioning regressions, and a bounded Pi maintenance skill.
   A weekly BB schedule reuses existing authentication and proposes tested

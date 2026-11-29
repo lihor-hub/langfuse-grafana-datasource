@@ -43,6 +43,19 @@ checks the project and a bounded Observations v2 read. Saved secrets should
 remain configured without being returned to the browser; reset only to replace
 one. Do not put credentials in URLs, filters, dashboards, screenshots or issues.
 
+## Optional enforced read-only routing
+
+Grafana's generic data proxy is not a method firewall. For an enforced path/method
+boundary, a deployer can separately operate the
+[optional external gateway](maintainers/read-only-gateway.md).
+It is not a plugin backend and does not start with this project's Compose stack.
+Follow its migration/routing requirements: Grafana uses the independent gateway
+ingress pair in the existing key fields, while upstream Langfuse credentials live
+only in the companion. Remove previous upstream settings and prevent direct
+network bypass; merely changing the URL does not enforce this policy. The
+provisioning example below describes the default **direct** deployment, not a
+credential migration template for the gateway.
+
 ## Provision without committing credentials
 
 Supply the following values in the Grafana process/container environment using

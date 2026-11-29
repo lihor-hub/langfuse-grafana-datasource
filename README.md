@@ -49,10 +49,16 @@ unavailable.
 
 ## Security model
 
+Deployers needing an enforced method/path boundary may separately operate the
+[optional read-only gateway](docs/maintainers/read-only-gateway.md).
+It is not a plugin backend or included service. Grafana then holds only gateway
+ingress credentials; operators must remove upstream keys from Grafana and block
+direct network bypass. Allowed result fields are not a privacy boundary.
+
 The plugin is designed to be frontend-only and read-only:
 
-- Grafana's server-side data proxy holds and applies Langfuse Basic Auth
-  credentials.
+- In the default direct deployment, Grafana's server-side data proxy holds and
+  applies Langfuse Basic Auth credentials.
 - The Langfuse secret key must not appear in dashboard queries, browser logs,
   fixtures, screenshots, issues, or committed provisioning files.
 - Plugin-owned interfaces expose only the required Langfuse read

@@ -41,3 +41,10 @@ configuration and to expose only read operations in plugin-owned code. Grafana's
 generic data proxy is not a complete upstream authorization boundary. Deployers
 with strict requirements should also use independently restricted Langfuse
 credentials and network policy.
+
+An optional [external read-only gateway](docs/maintainers/read-only-gateway.md)
+can enforce four exact GET routes with independent ingress credentials. In that
+mode, Grafana stores only the ingress pair; the separate companion holds the
+Langfuse pair. It is not installed with the plugin. Operators must remove direct
+upstream credentials/routes, protect ingress transport and prevent network bypass.
+It does not provide field-level privacy or a universal Grafana SSRF defense.
