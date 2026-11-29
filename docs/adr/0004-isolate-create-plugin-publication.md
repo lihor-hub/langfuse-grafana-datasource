@@ -87,8 +87,8 @@ blindly trusting its artifact was also rejected: job separation does not make
 proposed file contents safe. Raw artifact parsing avoids extracting attacker
 paths over trusted scripts or runner command files.
 
-The standing PAT still has selected-repository Contents/PR/Workflows write
-because explicitly allowed scaffold workflows can change. Its actual scopes and
+Publication still requires a selected-repository PAT with Contents/PR/Workflows
+write because explicitly allowed scaffold workflows can change. Its actual scopes and
 expiry are not inspected or changed. A trusted publisher or platform compromise
 can misuse that authority, and harmful _proposed_ code may remain within allowed
 paths. Human review and the existing PR checks/protections remain required;
