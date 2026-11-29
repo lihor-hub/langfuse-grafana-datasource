@@ -79,6 +79,7 @@ const permissions: Record<string, Permissions> = {
   'ci.yml': readOnly,
   'release.yml': readOnly,
   'cp-update.yml': readOnly,
+  'cp-generate.yml': readOnly,
   'repository-readiness.yml': readOnly,
   'is-compatible.yml': readOnly,
   // The existing reporter reads main-run artifacts and creates/updates PR comments.
@@ -188,9 +189,20 @@ describe('workflow executable supply-chain boundaries', () => {
     expect(Object.keys(updater.jobs).sort()).toEqual(['generate', 'publish']);
     expect(updater.concurrency).toEqual({ group: 'create-plugin-update', 'cancel-in-progress': false });
     expect(updater.jobs.publish.needs).toBe('generate');
-    expect(updater.jobs.generate['timeout-minutes']).toBe(30);
+    expect(updater.jobs.generate).toEqual({
+      if: "github.ref == 'refs/heads/main'",
+      uses: './.github/workflows/cp-generate.yml',
+    });
+    const generator = workflows['cp-generate.yml'];
+    expect(Object.keys(generator.on)).toEqual(['workflow_call']);
+    expect(generator.on).toEqual({ workflow_call: null }); // No secret/input declarations.
+    expect(Object.keys(generator.jobs)).toEqual(['generate']);
+    const generate = generator.jobs.generate;
+    expect(Object.keys(generate).sort()).toEqual(['if', 'runs-on', 'steps', 'timeout-minutes']); // No environment secret store.
+    expect(hasSecretReference(generator)).toBe(false);
+    expect(generate['timeout-minutes']).toBe(30);
     expect(updater.jobs.publish['timeout-minutes']).toBe(10);
-    for (const job of Object.values(updater.jobs)) {
+    for (const job of [generate, updater.jobs.publish]) {
       expect(job['runs-on']).toBe('ubuntu-24.04');
       expect(job.if).toBe("github.ref == 'refs/heads/main'");
       const checkout = job.steps!.find((step) => step.uses?.startsWith('actions/checkout@'))!;
@@ -199,7 +211,7 @@ describe('workflow executable supply-chain boundaries', () => {
       expect(node.with?.['node-version']).toBe(readFileSync(resolve('.nvmrc'), 'utf8').trim());
       expect(node.with?.cache).toBeUndefined();
     }
-    expect(JSON.stringify(updater.jobs.generate)).not.toMatch(/secrets|GH_TOKEN|GITHUB_TOKEN|GH_PAT_TOKEN/);
+    expect(JSON.stringify(generator)).not.toMatch(/secrets|GH_TOKEN|GITHUB_TOKEN|GH_PAT_TOKEN/);
     const steps = updater.jobs.publish.steps!;
     expect(steps.filter((step) => step.run).map((step) => step.run)).toEqual([
       'node trusted/scripts/updater-artifact.mjs',
@@ -225,7 +237,7 @@ describe('workflow executable supply-chain boundaries', () => {
       expect(step.env?.PROPOSAL_FILE).toBe('${{ runner.temp }}/updater-publish/proposal.json');
     }
     expect(steps.find((step) => step.id === 'proposal')?.env?.GITHUB_TOKEN).toBe('${{ github.token }}');
-    const upload = updater.jobs.generate.steps!.find((step) => step.uses?.startsWith('actions/upload-artifact@'))!;
+    const upload = generate.steps!.find((step) => step.uses?.startsWith('actions/upload-artifact@'))!;
     expect(upload.with).toEqual({
       name: 'create-plugin-proposal',
       path: '${{ runner.temp }}/updater-output/proposal.json',

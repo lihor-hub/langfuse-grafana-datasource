@@ -2,7 +2,7 @@
 
 ## Scope and verification
 
-All six checked-in workflows pin external action/reusable-workflow `uses`
+All seven checked-in workflows pin external action/reusable-workflow `uses`
 references to full commit SHAs, with reviewed version comments. The validator
 container is pinned by OCI digest. This is reference hardening, not a claim
 that external code is sandboxed, fully audited or free of vulnerabilities.
@@ -79,7 +79,10 @@ No validator credentials are provided.
 | Bundle Stats                                       | `contents: read`, `actions: read`, `pull-requests: write`                        | Reads the main-run stats artifact and creates/updates/deletes its PR report comments. No contents/workflows write is needed. |
 
 The updater now uses repository-owned modules and two fresh GitHub-hosted jobs,
-not the upstream updater composite. See [ADR-0004](../adr/0004-isolate-create-plugin-publication.md)
+not the upstream updater composite. Generation is a same-commit local reusable
+workflow called without passed/inherited secrets or an environment secret store;
+its implicit `GITHUB_TOKEN` is read-only. This uses GitHub's explicit reusable
+workflow secret-passing contract, not just omission of token environment variables. See [ADR-0004](../adr/0004-isolate-create-plugin-publication.md)
 for the decision and [updater isolation](updater-isolation.md) for the data
 contract, review policy, limits and recovery. The generator resolves an exact
 create-plugin version and verifies registry SHA512 tarball integrity before

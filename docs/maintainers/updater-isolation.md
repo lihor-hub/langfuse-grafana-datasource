@@ -8,8 +8,14 @@ required, and no actual PAT settings are inspected by these tools.
 
 ## Execution boundary
 
-1. **Generate**, on a fresh GitHub-hosted runner: check out the exact workflow
-   base SHA without persisted credentials; discover the exact stable
+1. **Generate**, on a fresh GitHub-hosted runner in local reusable workflow
+   `cp-generate.yml`: the caller passes **no secrets** (no mapping or `inherit`),
+   the callee declares none and selects no environment secret store. GitHub's
+   [explicit secret-passing contract](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows#passing-inputs-and-secrets-to-a-reusable-workflow)
+   leaves only the implicit read-only `GITHUB_TOKEN`; this is more than merely
+   omitting secret environment variables. The local call uses the caller's same
+   commit. Check out the exact workflow base SHA without persisted credentials;
+   discover the exact stable
    `@grafana/create-plugin` version from npm; record version, registry tarball
    URL and SHA512 integrity; download and verify bytes. Matching scaffold/tool
    versions emit a no-op without npm/tool execution. Otherwise install locked

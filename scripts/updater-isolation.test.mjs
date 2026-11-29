@@ -155,6 +155,7 @@ for (const path of [
   '.git/config',
   '.github/actions/pwn/action.yml',
   '.github/workflows/cp-update.yml',
+  '.github/workflows/cp-generate.yml',
   'scripts/updater-publish.mjs',
   'src/module.ts',
   '.config/new-script.js',
