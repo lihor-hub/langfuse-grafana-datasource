@@ -64,6 +64,16 @@ function isImmutable(ref: string): boolean {
   }
   return /^[\w.-]+\/[\w.-]+(?:\/[\w./-]+)?@[a-f0-9]{40}$/.test(ref);
 }
+function hasSecretReference(value: unknown): boolean {
+  if (typeof value === 'string') {
+    return value.includes('${{') && /\bsecrets\b/i.test(value);
+  }
+  return Boolean(
+    value &&
+    typeof value === 'object' &&
+    Object.entries(value).some(([key, entry]) => key.toLowerCase() === 'secrets' || hasSecretReference(entry))
+  );
+}
 const readOnly = { contents: 'read' };
 const permissions: Record<string, Permissions> = {
   'ci.yml': readOnly,
@@ -169,7 +179,7 @@ describe('workflow executable supply-chain boundaries', () => {
   it('isolates the updater PAT input from ordinary workflows and keeps it on scheduled/manual runs', () => {
     for (const [file, workflow] of Object.entries(workflows)) {
       if (file !== 'cp-update.yml') {
-        expect(JSON.stringify(workflow)).not.toMatch(/secrets\s*\./);
+        expect(hasSecretReference(workflow)).toBe(false);
       }
     }
     const updater = workflows['cp-update.yml'];
@@ -204,6 +214,9 @@ describe('workflow executable supply-chain boundaries', () => {
     expect(publish.env?.GH_PAT_TOKEN).toBe('${{ secrets.GH_PAT_TOKEN }}');
     expect(publish.if).toBe("steps.proposal.outputs.changed == 'true'");
     expect(JSON.stringify(updater).match(/secrets\.GH_PAT_TOKEN/g)).toHaveLength(1);
+    const uncredentialed = JSON.parse(JSON.stringify(updater)) as Workflow;
+    uncredentialed.jobs.publish.steps!.at(-1)!.env!.GH_PAT_TOKEN = '';
+    expect(hasSecretReference(uncredentialed)).toBe(false);
     for (const step of steps.filter((step) => step.run)) {
       expect(step.run).not.toMatch(/npm|npx|git |bash|source|eval|\$\{\{/);
       expect(step.env?.EXPECTED_BASE).toBe('${{ github.sha }}');
@@ -224,6 +237,15 @@ describe('workflow executable supply-chain boundaries', () => {
     );
     expect(bundle?.with?.['node-version']).toBe(readFileSync(resolve('.nvmrc'), 'utf8').trim());
   });
+
+  it.each(['${{ secrets["TOKEN"] }}', '${{ toJSON(secrets) }}', '${{ SECRETS.TOKEN }}'])(
+    'detects secret expressions beyond dot syntax: %s',
+    (value) => {
+      expect(hasSecretReference({ env: { TOKEN: value } })).toBe(true);
+      expect(hasSecretReference({ secrets: 'inherit' })).toBe(true);
+      expect(hasSecretReference({ run: 'npm run test:secrets' })).toBe(false);
+    }
+  );
 
   it('keeps API reporting read-only without weakening incompatibility failures', () => {
     const step = workflows['is-compatible.yml'].jobs.compatibilitycheck.steps!.find((step) =>
