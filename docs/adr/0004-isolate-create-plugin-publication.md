@@ -13,7 +13,12 @@ This affects maintenance only; ADR-0001/0002/0003 and plugin runtime are unchang
 
 ## Design and interface
 
-**Generation** checks out the workflow's exact main commit with no persisted
+**Generation** runs in a local reusable workflow, called without a `secrets`
+mapping or `inherit`, and without an environment secret store. GitHub requires
+explicit secret passing to reusable workflows; only the caller's read-only
+`GITHUB_TOKEN` is implicit. The local call selects the same commit as its caller.
+This makes the no-repository-secrets boundary explicit, beyond subprocess env
+hygiene. Generation checks out the workflow's exact main commit with no persisted
 credentials, resolves `@grafana/create-plugin` latest to an exact stable version,
 records registry tarball URL/integrity and checks SHA512 before installation.
 Only this uncredentialed job installs dependencies or executes updater code.
