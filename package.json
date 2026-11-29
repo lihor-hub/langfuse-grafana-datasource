@@ -21,6 +21,7 @@
     "test:secrets": "node scripts/secret-scan.mjs",
     "smoke:real": "node --test tests/smoke/real-langfuse.test.mjs",
     "test:local-checkpoint": "node --test scripts/local-real-checkpoint-safety.test.mjs",
+    "test:dev-config": "node --test tests/configuration/dev-compose.test.mjs",
     "validate": "node scripts/validate-plugin.mjs",
     "package": "node scripts/package-plugin.mjs",
     "check:repository": "node scripts/validate-repository.mjs",

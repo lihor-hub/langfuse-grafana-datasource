@@ -1,6 +1,5 @@
 services:
   grafana:
-    user: root
     container_name: 'lihorhub-langfuse-datasource'
 
     build:
@@ -9,15 +8,16 @@ services:
         grafana_image: ${GRAFANA_IMAGE:-grafana-enterprise}
         grafana_version: ${GRAFANA_VERSION:-13.1.0}
         development: ${DEVELOPMENT:-false}
-        anonymous_auth_enabled: ${ANONYMOUS_AUTH_ENABLED:-true}
+        anonymous_auth_enabled: ${ANONYMOUS_AUTH_ENABLED:-false}
     ports:
-      - 3000:3000/tcp
+      - 127.0.0.1:3000:3000/tcp
     volumes:
-      - ../dist:/var/lib/grafana/plugins/lihorhub-langfuse-datasource
-      - ../provisioning:/etc/grafana/provisioning
-      - ..:/root/lihorhub-langfuse-datasource
+      - ../dist:/var/lib/grafana/plugins/lihorhub-langfuse-datasource:ro
+      - ../provisioning:/etc/grafana/provisioning:ro
 
     environment:
+      # Optional bootstrap from a private local environment; never store a value here.
+      GF_SECURITY_ADMIN_PASSWORD:
       NODE_ENV: development
       GF_LOG_FILTERS: plugin.lihorhub-langfuse-datasource:debug
       GF_LOG_LEVEL: debug

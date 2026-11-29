@@ -56,5 +56,5 @@ it('provisions the same dashboard folder mounted by the development Compose stac
   const provisioning = parse(readFileSync(resolve('provisioning/dashboards/dashboards.yml'), 'utf8'));
   const compose = parse(readFileSync(resolve('.config/docker-compose-base.yaml'), 'utf8'));
   expect(provisioning.providers[0].options.path).toBe('/etc/grafana/provisioning/dashboards');
-  expect(compose.services.grafana.volumes).toContain('../provisioning:/etc/grafana/provisioning');
+  expect(compose.services.grafana.volumes).toContain('../provisioning:/etc/grafana/provisioning:ro');
 });

@@ -19,6 +19,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Keep the development Grafana listener on loopback and require sign-in by
+  default. Explicit anonymous development access is Viewer-only. Run Grafana
+  and its development supervisor as a non-root user with read-only plugin and
+  provisioning inputs, without mounting the checkout into Grafana. Document
+  private administrator bootstrap and preserve native login/provisioning tests.
 - Follow valid empty Observations v2 continuation pages without changing opaque
   cursors. Bound each observation target to 50 page requests independently of
   its row ceiling; return collected rows (including an empty typed schema) with
