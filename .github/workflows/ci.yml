@@ -110,9 +110,14 @@ jobs:
 
       - name: Check plugin.json
         # Official v0.57.0 OCI index; linux/amd64. See docs/maintainers/workflow-supply-chain.md.
-        uses: docker://grafana/plugin-validator-cli@sha256:6c02390426dc9492ebc8295d5a2844c45dd8b49199b3fd7c5648873a905f6ec2
-        with:
-          args: -analyzer=metadatavalid /github/workspace/artifacts/${{ steps.metadata.outputs.archive }}
+        # Keep the CLI boundary: no Docker socket or Actions runtime credentials passed into the container.
+        run: |
+          docker run --rm --pull=always \
+            -v "$PWD/artifacts/${ARCHIVE}:/archive.zip:ro" \
+            grafana/plugin-validator-cli@sha256:6c02390426dc9492ebc8295d5a2844c45dd8b49199b3fd7c5648873a905f6ec2 \
+            -analyzer=metadatavalid /archive.zip
+        env:
+          ARCHIVE: ${{ steps.metadata.outputs.archive }}
 
       - name: Archive Build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

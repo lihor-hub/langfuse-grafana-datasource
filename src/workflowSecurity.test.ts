@@ -1,9 +1,17 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join, resolve } from 'node:path';
 
 import { parse } from 'yaml';
 
-type Step = { name?: string; uses?: string; run?: string; with?: Record<string, unknown> };
+type Step = {
+  name?: string;
+  uses?: string;
+  run?: string;
+  with?: Record<string, unknown>;
+  env?: Record<string, string>;
+};
 type Permissions = Record<string, string>;
 type Job = {
   uses?: string;
@@ -103,13 +111,44 @@ describe('workflow executable supply-chain boundaries', () => {
     }
   );
 
-  it('uses the reviewed validator container with the same metadata gate and workspace archive', () => {
+  it('pins the validator CLI image and passes only a read-only ZIP, not runner tokens or the Docker socket', () => {
     const step = workflows['ci.yml'].jobs.build.steps?.find((step) => step.name === 'Check plugin.json');
-    expect(step?.uses).toBe(validatorRef);
-    expect(step?.with?.args).toBe(
-      '-analyzer=metadatavalid /github/workspace/artifacts/${{ steps.metadata.outputs.archive }}'
-    );
-    expect(step?.run).toBeUndefined();
+    // A native docker:// action automatically receives the runner socket/runtime environment.
+    // Preserve the narrower explicit Docker CLI boundary, not just the same analyzer arguments.
+    expect(step?.uses).toBeUndefined();
+    expect(step?.env).toEqual({ ARCHIVE: '${{ steps.metadata.outputs.archive }}' });
+    expect(typeof step?.run).toBe('string');
+    const directory = mkdtempSync(join(tmpdir(), 'workflow archive '));
+    try {
+      // Let Bash parse/expand the real command, including quoted paths and continuations.
+      // This stub records argv only: Docker is never invoked and no real credentials enter the child.
+      writeFileSync(
+        join(directory, 'docker'),
+        `#!${process.execPath}\nprocess.stdout.write(JSON.stringify(process.argv.slice(2)));\n`,
+        { mode: 0o755 }
+      );
+      const args = JSON.parse(
+        execFileSync('bash', ['--noprofile', '--norc', '-e', '-c', step!.run!], {
+          cwd: directory,
+          env: { PATH: `${directory}${delimiter}${process.env.PATH}`, ARCHIVE: 'synthetic.zip' },
+          encoding: 'utf8',
+          timeout: 5000,
+        })
+      );
+      expect(args).toEqual([
+        'run',
+        '--rm',
+        '--pull=always',
+        '-v',
+        `${directory}/artifacts/synthetic.zip:/archive.zip:ro`,
+        `${pins.validator.image}@${pins.validator.digest}`,
+        '-analyzer=metadatavalid',
+        '/archive.zip',
+      ]);
+      expect(isImmutable(`docker://${args[5]}`)).toBe(true);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('isolates the updater PAT input from ordinary workflows and keeps it on scheduled/manual runs', () => {
