@@ -10,6 +10,7 @@ import { getTemplateSrv } from '@grafana/runtime';
 import { lastValueFrom } from 'rxjs';
 
 import type { LangfuseObservabilityClient } from './client/types';
+import { LangfuseClientError } from './client/errors';
 import { DataSource } from './datasource';
 import type { LangfuseDataSourceOptions, LangfuseQuery } from './types';
 
@@ -273,6 +274,40 @@ it.each([CoreApp.Dashboard, CoreApp.Explore])(
       fields: 'core,basic',
     });
     expect(JSON.stringify(target)).toBe(saved);
+  }
+);
+
+it.each([false, true])(
+  'preserves safe peer results and notices after 50 empty observation pages, final error=%s',
+  async (fails) => {
+    const api = client();
+    let pages = 0;
+    jest.mocked(api.listObservations).mockImplementation(async () => {
+      pages++;
+      if (fails && pages === 50) {
+        throw new LangfuseClientError('server', 'synthetic-sensitive-payload');
+      }
+      return { data: [], meta: { cursor: `synthetic-sensitive-cursor-${pages}` } };
+    });
+    if (!fails) {
+      jest.mocked(api.queryMetrics).mockRejectedValue(new LangfuseClientError('server', 'synthetic-sensitive-payload'));
+    }
+    const datasource = new DataSource(settings, () => api);
+    const result = await lastValueFrom(
+      datasource.query(
+        request([
+          { refId: 'O', kind: 'observations' },
+          { refId: 'M', kind: 'metrics' },
+        ])
+      )
+    );
+    expect(pages).toBe(50);
+    expect(result.data.length).toBeGreaterThan(0);
+    expect(result.data.every((frame) => frame.refId === (fails ? 'M' : 'O'))).toBe(true);
+    const notices = JSON.stringify(result.data.flatMap((frame) => frame.meta?.notices ?? []));
+    expect(notices).toContain('The Langfuse server failed');
+    expect(notices.includes('stopped after 50 page requests')).toBe(!fails);
+    expect(JSON.stringify(result)).not.toContain('synthetic-sensitive');
   }
 );
 

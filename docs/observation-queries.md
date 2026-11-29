@@ -86,12 +86,28 @@ request asks for at most 1,000 rows, reduced to the remaining ceiling. The same
 AbortSignal and identical scope/time filters are used on every page. No retry
 or result cache is added here.
 
-Pagination stops at exhaustion (including an empty page without a cursor),
-cancellation, error, repeated cursor or the ceiling. A repeated cursor or empty
-page with a continuation cursor is a typed `malformed-response` error, not an
-infinite loop or silently successful partial result. Cancellation uses the
-shared typed `cancelled` error so orchestration can safely classify it. When a cursor indicates more results at the ceiling,
-a warning is attached to the frame. Narrow the range/filters or raise the ceiling.
+Valid empty pages with a continuation cursor are followed using the exact opaque
+cursor. An empty page without a cursor completes normally. Independently of the
+row ceiling, each target execution dispatches at most **50 page requests**,
+counting the first page and all empty/nonempty pages. The budget resets on a new
+execution; it is not a dashboard-wide quota or a wall-clock timeout.
+
+If request 50 still has a cursor below the row ceiling, collected rows are
+returned with a visible warning: "Observation results may be incomplete: stopped
+after 50 page requests. Narrow the time range or filters." This applies even to
+an empty typed table/log frame: it is **not proof that no matches exist**. No
+request 51, completion probe or automatic retry is made. Raising the row ceiling
+does not raise this fixed request budget. Sparse nonempty pages can also exhaust
+it before reaching the row ceiling. A final page without a cursor at request 50
+completes normally with no budget warning.
+
+Cancellation, errors and repeated cursors still stop pagination with errors,
+even on request 50. A repeated cursor is a typed `malformed-response` error;
+cancellation uses the shared typed `cancelled` error so orchestration can safely
+classify it. When a cursor indicates more results at the row ceiling, the
+existing row-truncation warning takes precedence. Narrow the range/filters or
+raise the row ceiling as appropriate. See [ADR-0003](adr/0003-observation-request-budget.md)
+for the approved budget decision.
 Malformed page envelopes, cursors and typed fields are rejected without printing
 payload contents. Page errors do not return misleading partial target data;
 the parent orchestrator handles successful peer targets separately.

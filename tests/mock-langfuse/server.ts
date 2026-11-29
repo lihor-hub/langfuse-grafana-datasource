@@ -112,6 +112,10 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
       sendJson(response, 404, { error: 'not found' });
       return;
     }
+    if (['empty-continuation', 'budget-empty', 'budget-mixed', 'budget-final'].includes(scenario)) {
+      sendObservationBudgetPage(response, url, scenario);
+      return;
+    }
     sendPage(response, url, observationFixtures(url), 1000);
     return;
   }
@@ -300,6 +304,24 @@ function matchesFilters(row: Record<string, unknown>, url: URL): boolean {
     }
   }
   return true;
+}
+
+function sendObservationBudgetPage(response: ServerResponse, url: URL, scenario: string) {
+  const cursor = url.searchParams.get('cursor');
+  const previous = cursor ? Number(cursor.match(/^opaque \/\+\?= page (\d+)$/)?.[1]) : 0;
+  const limit = Number(url.searchParams.get('limit'));
+  if (!Number.isInteger(previous) || previous < 0 || !Number.isInteger(limit) || limit < 1 || limit > 1000) {
+    sendJson(response, 400, { error: 'invalid pagination' });
+    return;
+  }
+  const page = previous + 1;
+  const recovered = scenario === 'empty-continuation' && page === 2;
+  const populated = recovered || (scenario === 'budget-mixed' && page === 1);
+  const final = (scenario === 'empty-continuation' && page === 3) || (scenario === 'budget-final' && page === 50);
+  sendJson(response, 200, {
+    data: populated ? observationFixtures(url).slice(0, 1) : [],
+    meta: { ...(final ? {} : { cursor: `opaque /+?= page ${page}` }) },
+  });
 }
 
 function sendPage(response: ServerResponse, url: URL, rows: Array<Record<string, unknown>>, maximum: number) {

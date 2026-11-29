@@ -51,6 +51,39 @@ test('paginated observations preserve probe identity, filter types, and omit unr
   assert.equal(filtered.data[0].input, 'Synthetic input');
 });
 
+test('observation fixtures provide empty opaque-cursor recovery and finite-budget scenarios', async () => {
+  const read = async (scenario, cursor) => {
+    const params = new URLSearchParams({ name: `fixture-${scenario}`, limit: '1000', fields: 'core,basic' });
+    if (cursor) {
+      params.set('cursor', cursor);
+    }
+    const response = await get('/api/public/v2/observations?' + params);
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const empty = await read('empty-continuation');
+  assert.deepEqual(empty.data, []);
+  assert.equal(empty.meta.cursor, 'opaque /+?= page 1');
+  const recovered = await read('empty-continuation', empty.meta.cursor);
+  assert.equal(recovered.data[0].id, 'observation-e2e');
+  assert.equal(recovered.meta.cursor, 'opaque /+?= page 2');
+  const final = await read('empty-continuation', recovered.meta.cursor);
+  assert.deepEqual(final.data, []);
+  assert.equal(final.meta.cursor, undefined);
+  for (const scenario of ['budget-empty', 'budget-mixed', 'budget-final']) {
+    let cursor;
+    let count = 0;
+    for (let index = 1; index <= 50; index++) {
+      const page = await read(scenario, cursor);
+      count += page.data.length;
+      assert.notEqual(page.meta.cursor, cursor);
+      cursor = page.meta.cursor;
+    }
+    assert.equal(count, scenario === 'budget-mixed' ? 1 : 0);
+    assert.equal(cursor, scenario === 'budget-final' ? undefined : 'opaque /+?= page 50');
+  }
+});
+
 test('scores paginate every native value type with opt-in details', async () => {
   const rows = [];
   let cursor = '';
