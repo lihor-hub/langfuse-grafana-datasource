@@ -42,7 +42,10 @@ required, and no actual PAT settings are inspected by these tools.
    Original archive paths/modes are never applied to disk.
 4. A trusted step validates the JSON and stores it under the publisher's private
    runner-temp directory. No changes means the final credentialed step is
-   skipped. Otherwise only that final step receives `GH_PAT_TOKEN`; it revalidates
+   skipped. Otherwise only that final step explicitly maps `GH_PAT_TOKEN` into
+   its environment. The entire publisher job/runner context is credential-trusted;
+   step environment scoping is not a separate execution-isolation boundary.
+   The publisher revalidates
    the proposal, independently reads exact-version registry metadata and the
    exact base Git tree, checks current main and original blob modes/IDs, and
    submits contents through GitHub APIs. API errors/responses, signed download
