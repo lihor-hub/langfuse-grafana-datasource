@@ -2,6 +2,14 @@
 
 ## Scope and evidence baseline
 
+This document preserves the original PR #67 audit snapshot. Its #15 blocker
+assessment is historical, not the current archive-delivery verdict. Subsequent
+PR #67 CI established fresh bundle comparison and the full browser matrix;
+PR #72 records the real-host checkpoint. See the
+[updated #15 preparation evidence](unsigned-archive-issue15.md) for artifact
+identity, current dependency review, independent archive verification and merge
+prerequisites. Original observations below remain scoped to their stated commit.
+
 Audited issues [#12](https://github.com/lihor-hub/langfuse-grafana-datasource/issues/12),
 [#14](https://github.com/lihor-hub/langfuse-grafana-datasource/issues/14) and
 [#15](https://github.com/lihor-hub/langfuse-grafana-datasource/issues/15), including

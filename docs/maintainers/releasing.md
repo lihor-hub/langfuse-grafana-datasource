@@ -110,7 +110,17 @@ and normalized permissions; repeated packaging of identical `dist` bytes is
 byte-for-byte deterministic. It writes `artifacts/<id>-<version>.zip` plus
 `.sha1` and `.sha256`. This does not promise identical webpack bytes across
 build dates (metadata includes the build date) or across different toolchains.
-Build once and verify/package that exact output.
+Build once and verify/package that exact output. The release-tool regression
+suite requires system `zip` and `unzip`: it packages two independent input trees
+with different creation orders, permissions and timestamps, compares archive
+bytes, reads every ZIP member, and verifies both checksum sidecars. This is
+archive reproducibility, not a claim that rebuilding on any date or toolchain
+produces identical compiled assets.
+
+For the verified 0.2.1 preparation and exact-artifact relationship to the real
+Langfuse checkpoint, see [unsigned archive evidence](../verification/unsigned-archive-issue15.md).
+That evidence does not authorize reusing the version for a different published
+artifact or waive verification after a runtime/dependency change.
 
 Inspect the actual GitHub Actions run and require successful jobs for:
 
@@ -180,9 +190,17 @@ artifact, or local transcript.
 
 ## Gate 6: clean-environment acceptance
 
-1. Download the ZIP and checksums from the draft GitHub release rather than
-   reusing a local build.
-2. Verify both checksums.
+1. For authorized **local unsigned preparation**, stage the candidate ZIP and
+   checksums outside the checkout and install that exact staged archive. A draft
+   release or public upload is not necessary and must not be created merely to
+   run this gate. When a draft release has been separately authorized and
+   created, repeat acceptance using its downloaded ZIP and checksums rather than
+   silently substituting a new local build.
+2. Verify both checksums and record archive/member hashes. Reuse earlier
+   real-host evidence only if the installed runtime is demonstrably identical;
+   changes to runtime code, bundled dependencies, assets or runtime configuration
+   require fresh relevant validation. A matching semantic version alone is not
+   artifact identity.
 3. Install the downloaded archive in a clean instance of the minimum supported
    Grafana version.
 4. Start the documented Docker Compose test environment and provision the
