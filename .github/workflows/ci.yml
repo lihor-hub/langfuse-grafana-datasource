@@ -36,7 +36,7 @@ jobs:
         run: npm ci
 
       - name: Release tooling and fixture tests
-        run: npm run test:release-tools && npm run test:fixtures && npm run test:secrets
+        run: npm run test:release-tools && npm run test:fixtures && npm run test:secrets && npm run test:local-checkpoint
       - name: Check formatting
         run: npm run format:check
       - name: Check types
