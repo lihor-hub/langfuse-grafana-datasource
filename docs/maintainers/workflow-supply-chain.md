@@ -93,7 +93,9 @@ The publisher checks out the workflow's exact main SHA in a separate workspace.
 It performs no npm install/test, generated imports, shell-source, hooks or Git
 patch application. It validates raw artifact bytes **without extracting paths**,
 then validates provenance and original blobs independently against GitHub.
-Its final step alone receives `GH_PAT_TOKEN`; validated file contents are sent
+Only its final step explicitly maps `GH_PAT_TOKEN` into the environment. The
+entire publisher job, Actions and runner context remain credential-trusted;
+step environment scoping is not execution isolation. Validated file contents are sent
 as API data using an expected-head commit operation and a fixed branch. Only a
 draft, human-reviewed PR is created. Sensitive scaffold workflows are explicitly
 allowlisted and restricted to immutable action-pin/comment edits preserving all

@@ -54,7 +54,10 @@ change, not merely a draft warning. Package proposals must retain base scripts u
 changes, like workflow changes, are explicitly flagged for extra human review.
 This PR itself changes no plugin dependency or runtime file.
 
-The PAT exists only in the final publishing step. The publisher revalidates all
+The PAT is explicitly mapped only into the final publishing step's environment.
+This minimizes exposure, not process authority: the **entire publisher job**,
+its pinned Actions and runner context remain credential-trusted. No untrusted
+program may execute even before that step. The publisher revalidates all
 data, independently compares original blob IDs/modes against the exact base
 GitHub tree, checks registry provenance and current main SHA, and submits file
 contents as API data. It does not apply a patch, import generated modules,
