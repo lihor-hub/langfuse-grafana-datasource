@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -58,6 +59,68 @@ test('unsigned archives are reproducible and reject uncompiled or credential-bea
     await rm(join(dist, 'secret.ts'));
     await writeFile(join(dist, 'fixture.json'), '"basicAuthPassword":"unsafe"');
     await assert.rejects(packagePlugin(dist, join(root, 'fourth'), '0.1.1'), /credential/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('independent input trees normalize creation order, permissions and timestamps with verified ZIP members/checksums', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'langfuse-independent-archives-'));
+  const id = 'lihorhub-langfuse-datasource';
+  const version = '0.2.1';
+  const files = {
+    'plugin.json': JSON.stringify({
+      id,
+      type: 'datasource',
+      metrics: true,
+      logs: true,
+      info: { version, logos: { small: 'img/logo.svg' }, screenshots: [] },
+      dependencies: { grafanaDependency: '>=12.3.0' },
+      includes: [{ type: 'dashboard', path: 'dashboards/synthetic.json' }],
+    }),
+    'module.js': '/* compiled synthetic module */',
+    'README.md': 'Synthetic documentation',
+    'CHANGELOG.md': 'Synthetic changelog',
+    LICENSE: 'Synthetic license fixture, not a license assertion',
+    'img/logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    'dashboards/synthetic.json': '{"title":"Synthetic"}',
+  };
+  try {
+    const archives = [];
+    for (const [index, entries] of [Object.entries(files), Object.entries(files).reverse()].entries()) {
+      const input = join(root, `input-${index}`);
+      for (const [file, text] of entries) {
+        const path = join(input, file);
+        await mkdir(join(path, '..'), { recursive: true });
+        await writeFile(path, text);
+        await chmod(path, index === 0 ? 0o600 : 0o755);
+        const time = new Date(index === 0 ? '2001-01-01T00:00:00Z' : '2025-06-01T12:34:56Z');
+        await utimes(path, time, time);
+      }
+      archives.push(await packagePlugin(input, join(root, `output-${index}`), version));
+    }
+    assert.deepEqual(await readFile(archives[0]), await readFile(archives[1]));
+    const members = Object.keys(files)
+      .sort()
+      .map((file) => `${id}/${file}`);
+    for (const archive of archives) {
+      assert.deepEqual(execFileSync('unzip', ['-Z1', archive], { encoding: 'utf8' }).trim().split('\n'), members);
+      for (const [file, text] of Object.entries(files)) {
+        assert.equal(execFileSync('unzip', ['-p', archive, `${id}/${file}`], { encoding: 'utf8' }), text);
+      }
+      for (const algorithm of ['sha1', 'sha256']) {
+        const digest = createHash(algorithm)
+          .update(await readFile(archive))
+          .digest('hex');
+        assert.equal(await readFile(`${archive}.${algorithm}`, 'utf8'), `${digest}  ${id}-${version}.zip\n`);
+      }
+    }
+    // Referenced assets, source-tree links and stale versions must fail before packaging.
+    await rm(join(root, 'input-0/img/logo.svg'));
+    await assert.rejects(packagePlugin(join(root, 'input-0'), join(root, 'missing'), version), /missing archive asset/);
+    await symlink(join(root, 'input-1/img/logo.svg'), join(root, 'input-0/img/logo.svg'));
+    await assert.rejects(packagePlugin(join(root, 'input-0'), join(root, 'linked'), version), /symlink not allowed/);
+    await assert.rejects(packagePlugin(join(root, 'input-1'), join(root, 'version'), '0.2.2'));
   } finally {
     await rm(root, { recursive: true, force: true });
   }
