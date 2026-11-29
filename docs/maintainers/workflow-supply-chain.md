@@ -56,14 +56,20 @@ cross-checking, not a claim of independent image signing/attestation validation.
 The current CI Ubuntu runner is Linux amd64; an architecture change requires
 review of available platform manifests, not silent fallback to `latest`.
 
-CI uses native `uses: docker://grafana/plugin-validator-cli@sha256:…` so the
-container reference is an executable YAML field, not an unpinned shell pull.
-GitHub mounts the checked-out workspace at `/github/workspace`; the same
-versioned ZIP is read from `artifacts` there. Required arguments remain
-`-analyzer=metadatavalid` and that archive path. The digest-pinned image was also
-executed locally against the packaged candidate with those arguments: exit 0.
-It fetches Grafana's schema over HTTPS; the metadata analyzer is not an offline
-or complete source-enabled/catalog scan. No validator credentials are provided.
+CI preserves an explicit Docker CLI invocation, now with an immutable image,
+`--rm`, and only the built ZIP mounted read-only at `/archive.zip`. Required
+arguments remain `-analyzer=metadatavalid /archive.zip`. `--pull=always` cannot
+change the selected image bytes because the reference includes its digest.
+Unlike a native GitHub `docker://` action, this invocation does **not** mount the
+runner Docker socket or pass Actions runtime credential environment variables
+into the validator container. Native container actions automatically receive
+those resources, so using one merely for simpler YAML image inspection would
+unnecessarily broaden validator authority.
+
+The digest-pinned image was executed locally against the packaged candidate
+with the required analyzer: exit 0. It fetches Grafana's schema over HTTPS; the
+metadata analyzer is not an offline or complete source-enabled/catalog scan.
+No validator credentials are provided.
 
 ## Minimum authority, especially the updater
 
@@ -145,8 +151,14 @@ workflow paths, plus native job/service container image fields. It accepts
 repository-local actions and digest-pinned Docker references, rejects
 tags/dynamic/short refs, and checks external pins against the
 review inventory. Shell text and commented examples are not mistaken for action
-execution. The dedicated validator assertion prevents reverting to an unpinned
-shell image while preserving its metadata args/path.
+execution. The dedicated validator assertion runs the parsed step through
+Bash with a harmless temporary `docker` argv-recording stub and a synthetic-only
+environment. This uses native shell parsing rather than a fragile command regex,
+including quoted workspace paths with spaces and line continuations. It checks
+the exact image digest, analyzer arguments, cleanup and sole read-only ZIP mount;
+runner token forwarding or a socket mount fails the regression. Bash is required
+for this check, as it is for the Ubuntu workflow itself. No real Docker command
+or credentialed updater is executed by the unit test.
 
 Tests also enforce explicit effective token permissions without job escalation,
 non-persisted checkout credentials, updater-only PAT references and manual/monthly
