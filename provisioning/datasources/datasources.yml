@@ -14,5 +14,7 @@ datasources:
     editable: true
     jsonData:
       timeout: 30
+      # Synthetic UI root only; browser link tests intercept this reserved host.
+      langfuseUiUrl: 'https://ui.example.test/langfuse'
     secureJsonData:
       basicAuthPassword: '$LANGFUSE_E2E_SECRET'

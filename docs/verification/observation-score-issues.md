@@ -1,5 +1,17 @@
 # Observation and score issue acceptance evidence
 
+## #10 browser-evidence follow-up
+
+The independent #10 follow-up adds actual rendered label and usable UI-link
+browser assertions; see [Explore logs acceptance](explore-logs-issue10.md) for
+its criterion map, verified Grafana source seams and synthetic navigation
+boundary. The original audit below remains historical. PR #70 was open at this
+follow-up's start, but is now merged into main at
+`fe5ba9b2cb2c5559e561a93d7000baf7c3790d30`; issue #9 is closed. The #10 branch
+now includes that main commit through a non-rewriting reconciliation merge.
+Both the #10 label/link scenarios and the approved pagination regressions below
+are retained; final-head CI results are recorded in the #10 PR body.
+
 ## Approved #65 / #9 follow-up
 
 The maintainer explicitly approved the fixed 50-request policy before this
@@ -7,7 +19,7 @@ implementation; see [ADR-0003](../adr/0003-observation-request-budget.md) and th
 approval comment on [#65](https://github.com/lihor-hub/langfuse-grafana-datasource/issues/65).
 The follow-up branch starts from `10add172b2daa108e6a4d8a307c11cdbbced2b5f`.
 This section supersedes the historical #9 blocker recorded in the original
-acceptance audit below; #10 remains outside this change.
+acceptance audit below; #10 was outside that PR #70 change.
 
 - Empty continuation pages are valid and preserve opaque cursors, range,
   scope, selected fields and AbortSignal across sequential requests.
@@ -38,7 +50,8 @@ acceptance audit below; #10 remains outside this change.
   editor evidence. Together with these regressions, the prior #65 blocker is
   resolved by the approved policy, not by silently removing a guard.
 
-Only #65 and #9 are closing references for this follow-up PR; #10 is not.
+Only #65 and #9 were closing references for PR #70; #10 is tracked by the
+separate browser-evidence follow-up above.
 Final-head check results belong in the PR body, with the exact tested commit.
 No real hosts/credentials, external service installations or release actions
 are used. The following scope, disposition and check counts are **historical
