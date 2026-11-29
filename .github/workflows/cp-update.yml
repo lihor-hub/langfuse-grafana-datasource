@@ -3,21 +3,74 @@ name: Create Plugin Update
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 0 1 * *' # run once a month on the 1st day
+    - cron: '0 0 1 * *'
 
-# Checkout uses the read-only GITHUB_TOKEN. Only the updater input receives the PAT.
 permissions:
   contents: read
 
-# GH_PAT_TOKEN: fine-grained, this repository only, expiring; Contents/PRs/Workflows write.
-# Workflow updates are intentional. See docs/maintainers/workflow-supply-chain.md.
-# This permissions map does NOT constrain the separate PAT's authority.
+concurrency:
+  group: create-plugin-update
+  cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
+  generate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: grafana/plugin-actions/create-plugin-update@bdc3fc5420eca6f498629a8f5d1f43abf0b8ec26 # create-plugin-update/v2.1.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: '24' # Match the repository Node engine; do not use the action's Node 20 default.
-          token: ${{ secrets.GH_PAT_TOKEN }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Generate an untrusted update proposal without publication credentials
+        run: node scripts/updater-generate.mjs
+        env:
+          EXPECTED_REPOSITORY: ${{ github.repository }}
+          EXPECTED_BASE: ${{ github.sha }}
+          EXPECTED_RUN: ${{ github.run_id }}
+          PROPOSAL_FILE: ${{ runner.temp }}/updater-output/proposal.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: create-plugin-proposal
+          path: ${{ runner.temp }}/updater-output/proposal.json
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: generate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Fetch and validate proposal bytes without extracting generated paths
+        id: proposal
+        run: node trusted/scripts/updater-artifact.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EXPECTED_REPOSITORY: ${{ github.repository }}
+          EXPECTED_BASE: ${{ github.sha }}
+          EXPECTED_RUN: ${{ github.run_id }}
+          PROPOSAL_FILE: ${{ runner.temp }}/updater-publish/proposal.json
+      - name: Publish validated data through GitHub APIs only
+        if: steps.proposal.outputs.changed == 'true'
+        run: node trusted/scripts/updater-publish.mjs
+        env:
+          GH_PAT_TOKEN: ${{ secrets.GH_PAT_TOKEN }}
+          EXPECTED_REPOSITORY: ${{ github.repository }}
+          EXPECTED_BASE: ${{ github.sha }}
+          EXPECTED_RUN: ${{ github.run_id }}
+          PROPOSAL_FILE: ${{ runner.temp }}/updater-publish/proposal.json
