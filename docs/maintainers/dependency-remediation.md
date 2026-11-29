@@ -1,5 +1,10 @@
 # Bounded dependency security remediation
 
+For the **2026-11-29 current assessment**, see
+[the latest scoped remediation and residual triage](#2026-11-29-scoped-remediation-and-residual-triage).
+Earlier counts, package versions, and validation runs below are historical,
+not the current candidate's security status.
+
 The initial compatible-update pass starts at integrated commit `b522af7` and
 is recorded below as historical evidence. It used targeted npm resolution,
 not `npm audit fix`, overrides or manual transitive version substitution.
@@ -252,3 +257,164 @@ reintroduced solely for testing. The exact `basic-ftp: 6.2.6` override remains.
 
 Signing, credential use, release publication and catalog submission remain
 separate privileged actions. Toolchain migration does not authorize any of them.
+
+## 2026-11-29 scoped remediation and residual triage
+
+Baseline: fresh `origin/main` at `7f70f74`, independent of open development-stack
+and workflow-pinning PRs. Neither other PR's source nor tests are incorporated.
+No open dependency-update PR duplicates these resolutions. Node remains
+`>=24.15.0 <25`; Grafana, React, Langfuse SDK and plugin version/floor are unchanged.
+No user-visible query behavior changes, so no changelog entry is added.
+
+### Audit results, not an exposure score
+
+Fresh `npm audit --json` and `npm audit --omit=dev --json` were run against both
+lockfiles. Both after-commands still exit **1**, intentionally: unresolved
+advisories are not suppressed. Counts include affected parents, not independent
+root vulnerabilities or demonstrated exploitable paths.
+
+| Audit                                 | Before                         | After                 |
+| ------------------------------------- | ------------------------------ | --------------------- |
+| Full                                  | 30 entries: 26 moderate, 4 low | 4 entries: 4 moderate |
+| Omit development dependencies         | 8 entries: 8 moderate          | 4 entries: 4 moderate |
+| Unique advisory IDs across full graph | 6                              | 2                     |
+
+Both before/after have zero high and critical findings. Four advisory IDs are
+removed from this source graph:
+
+- [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4):
+  glob cancellation bypass, previously 13.0.6 and nested 10.5.0.
+- [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249):
+  minimatch globparts amplification, previously 10.2.6 and nested 9.0.9.
+- [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7):
+  inherited KaTeX trust settings, previously 0.16.47. Exploitation requires
+  pre-existing prototype pollution plus unsanitized use of rendered HTML.
+- [GHSA-6jcc-5g8w-32mx](https://github.com/advisories/GHSA-6jcc-5g8w-32mx):
+  inherited built-in corruption in i18next. The flagged instance was the unused
+  19.9.2 dependency under i18next-pseudo, **not** the already-fixed root 26.7.2.
+
+### Narrow exceptions and compatibility evidence
+
+Maintained callers were checked first. Latest Jest 30.5.2 still requests glob
+13; babel-plugin-istanbul 8.0.0 requests test-exclude 7 (glob 10/minimatch 10).
+Even test-exclude 8 still requests affected glob 13/minimatch 10. Latest
+micromark-extension-math 3.1.0 still requests KaTeX 0.16. Latest
+`@grafana/i18n` and `@grafana/ui` 13.3.2 retain the pseudo/router chains.
+A Grafana patch does not resolve these advisories and is not included.
+
+All overrides are consumer-scoped, explicit in `package.json`, and covered by
+`scripts/dependency-security.test.mjs`, now included in `test:release-tools`
+(and therefore ordinary CI and the unsigned release workflow):
+
+- **Direct glob 14.0.6**, shared only with overrides under `@jest/reporters`,
+  `jest-config`, `jest-runtime`, and `test-exclude`. Glob 14 uses the new
+  nonrecursive minimatch engine and path-scurry 3. These consumers use named
+  `glob()` Promise and `glob.sync()` APIs, not old callbacks, CLI flags or
+  private walker internals. Tests resolve through every actual caller and cover
+  braces, ignores, dot paths, absolute paths, cancellation, and sync/async parity.
+  Glob 14 also changes UNC/extglob normalization; this is not a universal
+  drop-in claim. Repository patterns and real consumer paths are tested.
+- **Minimatch 11.0.9 only under test-exclude**. Other old minimatch 3 callers
+  remain on their own API family, outside the reported >=7 affected range.
+  Version 11 removes regex-oriented internals such as `makeRe`/`regexp` and
+  changes matcher representation; test-exclude only calls the named
+  `minimatch(path, pattern, {dot:true})` function. Tests exercise real
+  `shouldInstrument`, include/exclude/negation, extension, outside-directory,
+  and sync/async instrumentation discovery semantics. Glob 14 natively requests
+  minimatch 11; no incompatible global minimatch replacement is imposed.
+- **KaTeX 0.18.2 only under micromark-extension-math**, the first fixed release.
+  The unchanged consumer uses only `renderToString(value, { ...options,
+displayMode })`. Tests cover its real micromark inline/display serialization
+  and rejection of inherited trust. KaTeX 0.18 prefixes internal CSS classes;
+  Markdown linting does not apply custom CSS or allowlists to that output.
+  Its 0.18.11 release is deprecated for accidental breaking changes and is not
+  selected; there is no reason to upgrade the CLI/commander chain just for this fix.
+- **i18next 26.7.2 only under i18next-pseudo**. This is not a forced migration of
+  a working i18next 19 application: the pseudo package's shipped CJS/ESM runtime
+  imports only its own utilities, not i18next. Grafana's existing i18n package
+  already registers that same pseudo postprocessor on its own i18next 26
+  instance. Tests require the pseudo chain to resolve the existing fixed
+  i18next copy and exercise registration, translation, wrapping, and disabling
+  using Grafana's pseudo-locale pattern. The redundant vulnerable 19 distribution
+  is removed; no Grafana-host library is patched by this source override.
+
+The first tests were run before dependency changes: the version gate, all five
+consumer cancellation cases, inherited trust, and nested i18next resolution
+failed. The five normal glob API cases and instrumentation semantics passed.
+All **14 cases pass** after remediation. Security assertions use a tiny local
+fixture and bounded waits, not uncontrolled pattern bombs or external hosts.
+The version gate checks every installed lock instance for reviewed fixes; it
+is **not** a live audit or a guarantee against future advisories.
+
+The existing `get-uri → basic-ftp 6.2.6` override is unchanged. All real-loopback
+FTP pinning/normal-transfer tests remain required; no separate-host opt-out is
+introduced. Remove each new override only after every maintained caller natively
+supports a fixed version and the same consumer/security tests pass without it.
+
+Lock resolution used npm 10.9.8 (the declared package-manager version). npm
+retained two stale nested entries despite the new scoped overrides; those stale
+entries were invalidated before npm resolved again, and an orphan minimatch 9
+entry was removed after npm marked it extraneous. No version/integrity values
+were substituted by hand. A fresh `npm ci --ignore-scripts` installs only the
+fixed graph, targeted `npm ls` has no invalid dependencies, and a subsequent
+npm 10.9.8 lock-only install leaves the lock byte-identical. No force-audit fix
+or audit exclusion is used.
+
+### Residual blocker: host-SDK React Router 6
+
+The four affected package entries are `react-router`,
+`react-router-dom-v5-compat`, `@grafana/ui`, and `@grafana/runtime`.
+The actual affected instance is
+`react-router-dom-v5-compat/node_modules/react-router@6.30.6`. The current
+compatibility package exactly pins router 6.30.6 and has no supported fixed
+6.x release. Its adapter is for v5/v6 bridging, not router 7. No override to
+7.18+ or SDK downgrade is justified by these tests.
+
+Existing upstream advisories (no new public vulnerability issue filed):
+
+- [GHSA-wrjc-x8rr-h8h6](https://github.com/advisories/GHSA-wrjc-x8rr-h8h6):
+  attacker-supplied paths can cause unexpected external navigation through
+  Link/useNavigate. The plugin does not use these router APIs for untrusted
+  paths; plugin-owned Langfuse links retain URL/identifier validation tests.
+- [GHSA-337j-9hxr-rhxg](https://github.com/advisories/GHSA-337j-9hxr-rhxg):
+  constructor injection through SSR error hydration, requiring specific
+  application code allowing attacker input to overwrite SSR errors. Upstream
+  excludes Declarative Mode; this frontend-only plugin performs no manual SSR
+  or error hydration. This is not a demonstrated frontend SSR vulnerability.
+
+**Disposition:** unresolved source dependency and independently host-dependent
+risk, not a waiver or clean security bill. Maintainer must re-review by
+**2026-12-29**, at every dependency update, and before any release (whichever
+comes first). Track supported fixes in the existing upstream advisories/SDK
+releases. Require a supported fixed compatibility package/host release, or an
+approved separately designed migration; do not silently replace major router
+APIs. Deployers should keep Grafana patched and restrict untrusted navigation
+inputs in host applications. A source lock change cannot patch an installed
+Grafana host.
+
+### Current candidate verification and artifact boundary
+
+Fresh local Node 24.18.0 checks passed: clean install, TypeScript, lint (zero
+errors; 16 existing deprecation warnings), formatting, 471 Jest tests,
+23 release/dependency/FTP tests, 10 fixture tests, 17 upstream-maintenance tests,
+2 checkpoint-safety tests, repository/Markdown/link checks, secret scanning,
+production build, local validation, and unsigned packaging.
+Independent Python ZIP inspection checked all 20 members against exact `dist`
+bytes, CRCs, one plugin root, version/floor, and SHA1/SHA256 sidecars.
+
+Webpack profiling reports zero errors/warnings. The only included dependency
+module is `grafana-public-path.js`; Grafana/data/ui/runtime, React and RxJS remain
+externals. The new i18next/KaTeX/glob/minimatch copies are not bundled. The local
+before/after `module.js` is byte-identical (85,935 bytes, gzip-9 21,950 bytes):
+`711e105a10e6813c7eefd7834bdb74ef363e96d7087062331d6f19a898bcdc79`.
+Npm's production classification does not prove shipped browser exposure; tooling
+exposure still matters independently.
+
+Historical real-Langfuse/checkpoint and archive verification remains historical.
+This changed source/lock and newly packaged artifact must not inherit an earlier
+exact-artifact claim merely because versions or the module hash match. No real
+Langfuse host was contacted and no full Langfuse stack was reprovisioned for
+this tooling-only change. The PR's final-head Grafana E2E matrix and auxiliary
+checks are the required new candidate evidence; local checks do not replace
+them. No signing, tags, publication, release, merge, or protection changes are
+authorized by this remediation.
