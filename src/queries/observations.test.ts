@@ -143,12 +143,27 @@ it.each([
   ).rejects.toThrow();
   expect(listObservations).not.toHaveBeenCalled();
 });
-it('rejects an empty page with a fresh cursor as a non-progressing response', async () => {
-  listObservations.mockResolvedValue({ data: [], meta: { cursor: 'unused' } });
-  await expect(
-    runObservationQuery(client, { refId: 'A' }, request, new AbortController().signal)
-  ).rejects.toMatchObject({ name: 'LangfuseClientError', kind: 'malformed-response' });
-  expect(listObservations).toHaveBeenCalledTimes(1);
+it('accepts empty continuation pages, preserving opaque cursors, range, filters and signal until final exhaustion', async () => {
+  const cursor = 'opaque /+?= cursor';
+  listObservations
+    .mockResolvedValueOnce({ data: [], meta: { cursor } })
+    .mockResolvedValueOnce({ data: [row], meta: { cursor: 'final' } })
+    .mockResolvedValueOnce({ data: [], meta: {} });
+  const signal = new AbortController().signal;
+  const [frame] = await runObservationQuery(
+    client,
+    { refId: 'A', observationsQuery: '{"type":"AGENT","fieldGroups":["basic"],"ceiling":2}' },
+    request,
+    signal
+  );
+  const base = listObservations.mock.calls[0][0];
+  expect(listObservations.mock.calls).toEqual([
+    [base, signal],
+    [{ ...base, cursor }, signal],
+    [{ ...base, limit: 1, cursor: 'final' }, signal],
+  ]);
+  expect(frame.length).toBe(1);
+  expect(frame.meta?.notices).toBeUndefined();
 });
 it('uses Explore logs by default but respects explicit format and never fetches io just for a body choice', async () => {
   listObservations.mockResolvedValue({ data: [row], meta: {} });

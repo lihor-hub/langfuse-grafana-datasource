@@ -281,6 +281,19 @@ configured total result ceiling is reached. A repeated cursor is reported as an
 incompatible response instead of risking an infinite loop. Reaching the ceiling
 returns the collected rows with a visible truncation notice.
 
+Approved amendment for #65/#9: observation targets also have a fixed budget of
+50 sequential list requests, counting every dispatched empty or nonempty page.
+Valid empty continuation pages are followed with their exact opaque cursors.
+Below the independent row ceiling, request-budget exhaustion with a remaining
+cursor returns collected rows (including a typed empty frame) with a visible
+fixed incomplete-results warning, not proof of no matches. Request 50 without a
+cursor completes normally. Row-ceiling semantics and cancellation, repeated
+cursor, malformed/oversized response and HTTP errors retain precedence. No
+retries, settings/editor controls, completion probes, Scores/Metrics changes or
+connection-probe changes are introduced. See
+[ADR-0003](../../adr/0003-observation-request-budget.md) for approval, rationale
+and exact policy.
+
 ### Score queries
 
 Score queries use `GET /api/public/v3/scores`. They support:
