@@ -7,6 +7,8 @@ import { parse } from 'yaml';
 
 type Step = {
   name?: string;
+  id?: string;
+  if?: string;
   uses?: string;
   run?: string;
   with?: Record<string, unknown>;
@@ -14,13 +16,22 @@ type Step = {
 };
 type Permissions = Record<string, string>;
 type Job = {
+  if?: string;
+  needs?: string;
+  'runs-on'?: string;
+  'timeout-minutes'?: number;
   uses?: string;
   permissions?: Permissions;
   steps?: Step[];
   container?: string | { image: string };
   services?: Record<string, { image: string }>;
 };
-type Workflow = { on: Record<string, unknown> | string[]; permissions?: Permissions; jobs: Record<string, Job> };
+type Workflow = {
+  on: Record<string, unknown> | string[];
+  concurrency?: { group: string; 'cancel-in-progress': boolean };
+  permissions?: Permissions;
+  jobs: Record<string, Job>;
+};
 const pins = JSON.parse(readFileSync(resolve('tests/configuration/workflow-pins.json'), 'utf8')) as {
   actions: Record<string, { version: string; commit: string }>;
   validator: { image: string; digest: string };
@@ -71,7 +82,11 @@ function expectedPermissions(file: string, workflow: Workflow): boolean {
   return (
     Boolean(expected) &&
     same(workflow.permissions) &&
-    Object.values(workflow.jobs).every((job) => same(job.permissions ?? workflow.permissions))
+    Object.entries(workflow.jobs).every(([name, job]) =>
+      file === 'cp-update.yml' && name === 'publish'
+        ? JSON.stringify(job.permissions) === JSON.stringify({ contents: 'read', actions: 'read' })
+        : same(job.permissions ?? workflow.permissions)
+    )
   );
 }
 
@@ -159,15 +174,51 @@ describe('workflow executable supply-chain boundaries', () => {
     }
     const updater = workflows['cp-update.yml'];
     expect(Object.keys(updater.on).sort()).toEqual(['schedule', 'workflow_dispatch']);
-    const steps = updater.jobs.release.steps!;
-    expect(steps).toHaveLength(1);
-    expect(steps[0].uses).toBe(
-      `grafana/plugin-actions/create-plugin-update@${pins.actions['grafana/plugin-actions/create-plugin-update'].commit}`
-    );
-    expect(steps[0].with?.token).toBe('${{ secrets.GH_PAT_TOKEN }}');
-    // The credential remains a per-action input, never a workflow/job-wide environment variable.
+    expect(updater.on).toMatchObject({ schedule: [{ cron: '0 0 1 * *' }] });
+    expect(Object.keys(updater.jobs).sort()).toEqual(['generate', 'publish']);
+    expect(updater.concurrency).toEqual({ group: 'create-plugin-update', 'cancel-in-progress': false });
+    expect(updater.jobs.publish.needs).toBe('generate');
+    expect(updater.jobs.generate['timeout-minutes']).toBe(30);
+    expect(updater.jobs.publish['timeout-minutes']).toBe(10);
+    for (const job of Object.values(updater.jobs)) {
+      expect(job['runs-on']).toBe('ubuntu-24.04');
+      expect(job.if).toBe("github.ref == 'refs/heads/main'");
+      const checkout = job.steps!.find((step) => step.uses?.startsWith('actions/checkout@'))!;
+      expect(checkout.with?.ref).toBe('${{ github.sha }}');
+      const node = job.steps!.find((step) => step.uses?.startsWith('actions/setup-node@'))!;
+      expect(node.with?.['node-version']).toBe(readFileSync(resolve('.nvmrc'), 'utf8').trim());
+      expect(node.with?.cache).toBeUndefined();
+    }
+    expect(JSON.stringify(updater.jobs.generate)).not.toMatch(/secrets|GH_TOKEN|GITHUB_TOKEN|GH_PAT_TOKEN/);
+    const steps = updater.jobs.publish.steps!;
+    expect(steps.filter((step) => step.run).map((step) => step.run)).toEqual([
+      'node trusted/scripts/updater-artifact.mjs',
+      'node trusted/scripts/updater-publish.mjs',
+    ]);
+    expect(steps.find((step) => step.uses?.startsWith('actions/checkout@'))?.with?.path).toBe('trusted');
+    expect(steps.filter((step) => step.uses).map((step) => step.uses?.split('@')[0])).toEqual([
+      'actions/checkout',
+      'actions/setup-node',
+    ]);
+    const publish = steps.at(-1)!;
+    expect(publish.env?.GH_PAT_TOKEN).toBe('${{ secrets.GH_PAT_TOKEN }}');
+    expect(publish.if).toBe("steps.proposal.outputs.changed == 'true'");
     expect(JSON.stringify(updater).match(/secrets\.GH_PAT_TOKEN/g)).toHaveLength(1);
-    expect(steps[0].with?.['node-version']).toBe(readFileSync(resolve('.nvmrc'), 'utf8').trim());
+    for (const step of steps.filter((step) => step.run)) {
+      expect(step.run).not.toMatch(/npm|npx|git |bash|source|eval|\$\{\{/);
+      expect(step.env?.EXPECTED_BASE).toBe('${{ github.sha }}');
+      expect(step.env?.EXPECTED_RUN).toBe('${{ github.run_id }}');
+      expect(step.env?.EXPECTED_REPOSITORY).toBe('${{ github.repository }}');
+      expect(step.env?.PROPOSAL_FILE).toBe('${{ runner.temp }}/updater-publish/proposal.json');
+    }
+    expect(steps.find((step) => step.id === 'proposal')?.env?.GITHUB_TOKEN).toBe('${{ github.token }}');
+    const upload = updater.jobs.generate.steps!.find((step) => step.uses?.startsWith('actions/upload-artifact@'))!;
+    expect(upload.with).toEqual({
+      name: 'create-plugin-proposal',
+      path: '${{ runner.temp }}/updater-output/proposal.json',
+      'if-no-files-found': 'error',
+      'retention-days': 1,
+    });
     const bundle = workflows['bundle-stats.yml'].jobs.compare.steps!.find((step) =>
       step.uses?.startsWith('grafana/plugin-actions/bundle-size@')
     );

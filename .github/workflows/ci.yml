@@ -37,6 +37,8 @@ jobs:
 
       - name: Release tooling and fixture tests
         run: npm run test:release-tools && npm run test:fixtures && npm run test:secrets && npm run test:local-checkpoint && npm run test:dev-config
+      - name: Test updater isolation offline
+        run: node --test scripts/updater-isolation.test.mjs
       - name: Check formatting
         run: npm run format:check
       - name: Check types
