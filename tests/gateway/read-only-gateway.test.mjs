@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import http from 'node:http';
 import net from 'node:net';
+import dns from 'node:dns';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { spawn, spawnSync } from 'node:child_process';
@@ -518,6 +519,33 @@ test('running CLI emits no request, query, header, error-body or credential logs
   child.kill('SIGTERM');
   await once(child, 'exit');
   assert.equal(output.length, 0);
+});
+
+test('timed-out DNS work stays bounded until the resolver actually completes', async (t) => {
+  const callbacks = [];
+  const f = await fixture(t, undefined, {
+    GATEWAY_UPSTREAM_URL: 'https://upstream.example.test',
+    GATEWAY_TIMEOUT_MS: '100',
+  });
+  let failImmediately = false;
+  t.mock.method(dns, 'lookup', (_hostname, _options, callback) => {
+    if (failImmediately) {
+      queueMicrotask(() => callback(Object.assign(new Error('Synthetic resolver failure.'), { code: 'ENOTFOUND' })));
+    } else {
+      callbacks.push(callback);
+    }
+  });
+  const pending = Array.from({ length: 8 }, () => f.send());
+  assert((await Promise.all(pending)).every((result) => result.status === 504));
+  assert.equal(callbacks.length, 8);
+  assert.equal((await f.send()).status, 503);
+  assert.equal(callbacks.length, 8);
+  for (const callback of callbacks) {
+    callback(Object.assign(new Error('Synthetic resolver failure.'), { code: 'ENOTFOUND' }));
+  }
+  failImmediately = true;
+  assert.equal((await f.send()).status, 502);
+  assert.equal(f.records.length, 0);
 });
 
 test('connection cap drops excess peers without upstream work', async (t) => {

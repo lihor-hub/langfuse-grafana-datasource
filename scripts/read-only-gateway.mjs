@@ -1,6 +1,7 @@
 // Optional deployment companion. Not imported, started or packaged by the plugin.
 import http from 'node:http';
 import https from 'node:https';
+import dns from 'node:dns';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import { pathToFileURL } from 'node:url';
@@ -290,6 +291,25 @@ function reply(res, status, retryAfter, challenge = false) {
 
 export function createGateway(config) {
   let active = 0;
+  let pendingLookups = 0;
+  // Destroying a socket cannot cancel OS getaddrinfo work. Keep its separate
+  // budget occupied until completion, rather than accumulating timed-out lookups.
+  const lookup = (hostname, options, callback) => {
+    if (pendingLookups >= 8) {
+      queueMicrotask(() => callback(new Error('Resolver capacity exceeded.')));
+      return;
+    }
+    pendingLookups++;
+    try {
+      dns.lookup(hostname, options, (...args) => {
+        pendingLookups--;
+        callback(...args);
+      });
+    } catch {
+      pendingLookups--;
+      queueMicrotask(() => callback(new Error('Resolver failed.')));
+    }
+  };
   const server = http.createServer(
     {
       maxHeaderSize: MAX_URL + MAX_HEADERS,
@@ -360,7 +380,7 @@ export function createGateway(config) {
         reply(res, 414);
         return;
       }
-      if (active >= 8) {
+      if (active >= 8 || pendingLookups >= 8) {
         reply(res, 503);
         return;
       }
@@ -390,6 +410,7 @@ export function createGateway(config) {
           config.origin + config.prefix + policy.path + policy.query,
           {
             method: 'GET',
+            lookup,
             agent: false,
             maxHeaderSize: MAX_HEADERS,
             rejectUnauthorized: true,

@@ -11,7 +11,7 @@ credential migration, ingress transport and network-bypass controls.
 
 ## Adversarial gate
 
-`npm run test:gateway` runs 20 native Node tests with generated synthetic
+`npm run test:gateway` runs 21 native Node tests with generated synthetic
 credentials and disposable loopback recorders. Tests were written before the
 implementation; startup/debug-configuration regressions were also observed red
 before their fixes. Coverage includes:
@@ -29,7 +29,9 @@ before their fixes. Coverage includes:
 - Invalid JSON/UTF-8/content type/compression, malformed upstream headers,
   oversized responses, excessive page rows and raw/JSON-escaped credential
   reflections.
-- Deadlines and client disconnects abort upstream work; saturation has no upstream
+- Deadlines and client disconnects abort upstream HTTP/socket work; outstanding
+  OS DNS work retains its own eight-lookup budget until actual resolver completion
+  (an observed-red regression before the bound). Saturation has no upstream
   queue; backpressured output retains its slot; connection caps and incomplete
   header expiry have no upstream side effects.
 - A real CLI subprocess produces **no request/error/credential logs**.
@@ -66,7 +68,7 @@ body captures, cookies or credentials were retained.
 The installed module equaled the build byte-for-byte:
 
 - Module SHA-256: `711e105a10e6813c7eefd7834bdb74ef363e96d7087062331d6f19a898bcdc79`.
-- Companion SHA-256: `2f644d6005d4261d840924decab4f136e60601ba4b6f46fd7659d444c3571128`.
+- Companion SHA-256: `9c29ebe6b1606c6ef81ce42bcc588dcd5ea978eda6173d4930c15504600557b6`.
 
 Owned containers, network, anonymous data volumes, listeners, relays and private
 configuration were removed. Only sanitized evidence and the credential-free
@@ -78,7 +80,7 @@ and other worktrees/resources were preserved.
 Local formatting, lint, types, **496 unit tests / 30 suites**, 23 release/FTP/
 dependency-tool tests, 10 fixture tests, 17 offline upstream-tool tests, two
 checkpoint-safety tests, five Compose
-configuration tests, 20 companion tests, secret scan, repository/Markdown/link
+configuration tests, 21 companion tests, secret scan, repository/Markdown/link
 checks, build, plugin validation and packaging passed. The PR records the exact
 final-head CI run and its six Grafana host checks separately. Those existing CI
 host tests exercise normal plugin compatibility; the native companion integration

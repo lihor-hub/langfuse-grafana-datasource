@@ -52,7 +52,9 @@ Budgets: 16 KiB request target, 8 KiB request/upstream headers, 8 MiB successful
 response, eight active reads, 64 client connections, five-second inbound header
 completion and at most 30 seconds end-to-end per read (operators may lower it).
 Keep concurrency occupied until output completes/closes; disconnects/deadlines
-abort upstream work. No unbounded request queue, decompression, retries, streaming
+abort upstream HTTP/socket work. Outstanding OS DNS work keeps a separate
+eight-lookup budget until resolver completion, since it cannot reliably be
+canceled. No unbounded request queue, decompression, retries, streaming
 or raw request/response/debug logs. Configuration errors are fixed and sanitized.
 
 ## Consequences and limits

@@ -120,9 +120,14 @@ validity remain Langfuse's responsibility; this is not a new generic transport.
 Both incoming and canonical forwarded targets (including upstream subpath) are
 limited to **16 KiB**, and request/upstream headers to **8 KiB**. Eight reads may
 be active, including backpressured output; excess reads receive 503 without an
-upstream queue. The listener permits at most 64 connections, with bounded inbound
+upstream queue. At most eight OS DNS lookups may remain outstanding, including
+those whose HTTP requests already timed out: OS name resolution itself cannot be
+reliably canceled, so new reads receive 503 until that work actually completes.
+The listener permits at most 64 connections, with bounded inbound
 header/request completion and a maximum 30-second read/output deadline. A client
-disconnect or deadline destroys its upstream request; there are no retries.
+disconnect or deadline destroys its upstream HTTP request/socket; any outstanding
+OS name resolution retains its separate budget until completion. There are no
+retries.
 
 Only UTF-8, uncompressed `application/json` successful responses with a root data
 array of objects are returned. The response cap is **8 MiB**, and paginated rows
