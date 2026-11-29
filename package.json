@@ -17,7 +17,7 @@
     "upstream:plan": "node scripts/upstream-compatibility.mjs plan",
     "test:upstream": "node --test scripts/upstream-compatibility.test.mjs scripts/setup-upstream-automation.test.mjs",
     "test:fixtures": "node --test tests/mock-langfuse/server.test.mjs",
-    "test:release-tools": "node --test scripts/release-tools.test.mjs scripts/ftp-compatibility.test.mjs",
+    "test:release-tools": "node --test scripts/release-tools.test.mjs scripts/ftp-compatibility.test.mjs scripts/dependency-security.test.mjs",
     "test:secrets": "node scripts/secret-scan.mjs",
     "smoke:real": "node --test tests/smoke/real-langfuse.test.mjs",
     "test:local-checkpoint": "node --test scripts/local-real-checkpoint-safety.test.mjs",
@@ -62,7 +62,7 @@
     "eslint-plugin-react-hooks": "^7.1.0",
     "eslint-webpack-plugin": "^6.0.0",
     "fork-ts-checker-webpack-plugin": "^9.1.0",
-    "glob": "^13.0.6",
+    "glob": "14.0.6",
     "identity-obj-proxy": "^3.0.0",
     "imports-loader": "^5.0.0",
     "jest": "^30.5.2",
@@ -92,6 +92,25 @@
   "overrides": {
     "get-uri": {
       "basic-ftp": "6.2.6"
+    },
+    "@jest/reporters": {
+      "glob": "$glob"
+    },
+    "jest-config": {
+      "glob": "$glob"
+    },
+    "jest-runtime": {
+      "glob": "$glob"
+    },
+    "test-exclude": {
+      "glob": "$glob",
+      "minimatch": "11.0.9"
+    },
+    "micromark-extension-math": {
+      "katex": "0.18.2"
+    },
+    "i18next-pseudo": {
+      "i18next": "26.7.2"
     }
   },
   "dependencies": {
