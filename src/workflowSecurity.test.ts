@@ -7,6 +7,8 @@ import { parse } from 'yaml';
 
 type Step = {
   name?: string;
+  id?: string;
+  if?: string;
   uses?: string;
   run?: string;
   with?: Record<string, unknown>;
@@ -14,13 +16,22 @@ type Step = {
 };
 type Permissions = Record<string, string>;
 type Job = {
+  if?: string;
+  needs?: string;
+  'runs-on'?: string;
+  'timeout-minutes'?: number;
   uses?: string;
   permissions?: Permissions;
   steps?: Step[];
   container?: string | { image: string };
   services?: Record<string, { image: string }>;
 };
-type Workflow = { on: Record<string, unknown> | string[]; permissions?: Permissions; jobs: Record<string, Job> };
+type Workflow = {
+  on: Record<string, unknown> | string[];
+  concurrency?: { group: string; 'cancel-in-progress': boolean };
+  permissions?: Permissions;
+  jobs: Record<string, Job>;
+};
 const pins = JSON.parse(readFileSync(resolve('tests/configuration/workflow-pins.json'), 'utf8')) as {
   actions: Record<string, { version: string; commit: string }>;
   validator: { image: string; digest: string };
@@ -53,11 +64,22 @@ function isImmutable(ref: string): boolean {
   }
   return /^[\w.-]+\/[\w.-]+(?:\/[\w./-]+)?@[a-f0-9]{40}$/.test(ref);
 }
+function hasSecretReference(value: unknown): boolean {
+  if (typeof value === 'string') {
+    return value.includes('${{') && /\bsecrets\b/i.test(value);
+  }
+  return Boolean(
+    value &&
+    typeof value === 'object' &&
+    Object.entries(value).some(([key, entry]) => key.toLowerCase() === 'secrets' || hasSecretReference(entry))
+  );
+}
 const readOnly = { contents: 'read' };
 const permissions: Record<string, Permissions> = {
   'ci.yml': readOnly,
   'release.yml': readOnly,
   'cp-update.yml': readOnly,
+  'cp-generate.yml': readOnly,
   'repository-readiness.yml': readOnly,
   'is-compatible.yml': readOnly,
   // The existing reporter reads main-run artifacts and creates/updates PR comments.
@@ -71,7 +93,11 @@ function expectedPermissions(file: string, workflow: Workflow): boolean {
   return (
     Boolean(expected) &&
     same(workflow.permissions) &&
-    Object.values(workflow.jobs).every((job) => same(job.permissions ?? workflow.permissions))
+    Object.entries(workflow.jobs).every(([name, job]) =>
+      file === 'cp-update.yml' && name === 'publish'
+        ? JSON.stringify(job.permissions) === JSON.stringify({ contents: 'read', actions: 'read' })
+        : same(job.permissions ?? workflow.permissions)
+    )
   );
 }
 
@@ -154,25 +180,84 @@ describe('workflow executable supply-chain boundaries', () => {
   it('isolates the updater PAT input from ordinary workflows and keeps it on scheduled/manual runs', () => {
     for (const [file, workflow] of Object.entries(workflows)) {
       if (file !== 'cp-update.yml') {
-        expect(JSON.stringify(workflow)).not.toMatch(/secrets\s*\./);
+        expect(hasSecretReference(workflow)).toBe(false);
       }
     }
     const updater = workflows['cp-update.yml'];
     expect(Object.keys(updater.on).sort()).toEqual(['schedule', 'workflow_dispatch']);
-    const steps = updater.jobs.release.steps!;
-    expect(steps).toHaveLength(1);
-    expect(steps[0].uses).toBe(
-      `grafana/plugin-actions/create-plugin-update@${pins.actions['grafana/plugin-actions/create-plugin-update'].commit}`
-    );
-    expect(steps[0].with?.token).toBe('${{ secrets.GH_PAT_TOKEN }}');
-    // The credential remains a per-action input, never a workflow/job-wide environment variable.
+    expect(updater.on).toMatchObject({ schedule: [{ cron: '0 0 1 * *' }] });
+    expect(Object.keys(updater.jobs).sort()).toEqual(['generate', 'publish']);
+    expect(updater.concurrency).toEqual({ group: 'create-plugin-update', 'cancel-in-progress': false });
+    expect(updater.jobs.publish.needs).toBe('generate');
+    expect(updater.jobs.generate).toEqual({
+      if: "github.ref == 'refs/heads/main'",
+      uses: './.github/workflows/cp-generate.yml',
+    });
+    const generator = workflows['cp-generate.yml'];
+    expect(Object.keys(generator.on)).toEqual(['workflow_call']);
+    expect(generator.on).toEqual({ workflow_call: null }); // No secret/input declarations.
+    expect(Object.keys(generator.jobs)).toEqual(['generate']);
+    const generate = generator.jobs.generate;
+    expect(Object.keys(generate).sort()).toEqual(['if', 'runs-on', 'steps', 'timeout-minutes']); // No environment secret store.
+    expect(hasSecretReference(generator)).toBe(false);
+    expect(generate['timeout-minutes']).toBe(30);
+    expect(updater.jobs.publish['timeout-minutes']).toBe(10);
+    for (const job of [generate, updater.jobs.publish]) {
+      expect(job['runs-on']).toBe('ubuntu-24.04');
+      expect(job.if).toBe("github.ref == 'refs/heads/main'");
+      const checkout = job.steps!.find((step) => step.uses?.startsWith('actions/checkout@'))!;
+      expect(checkout.with?.ref).toBe('${{ github.sha }}');
+      const node = job.steps!.find((step) => step.uses?.startsWith('actions/setup-node@'))!;
+      expect(node.with?.['node-version']).toBe(readFileSync(resolve('.nvmrc'), 'utf8').trim());
+      expect(node.with?.cache).toBeUndefined();
+    }
+    expect(JSON.stringify(generator)).not.toMatch(/secrets|GH_TOKEN|GITHUB_TOKEN|GH_PAT_TOKEN/);
+    const steps = updater.jobs.publish.steps!;
+    expect(steps.filter((step) => step.run).map((step) => step.run)).toEqual([
+      'node trusted/scripts/updater-artifact.mjs',
+      'node trusted/scripts/updater-publish.mjs',
+    ]);
+    expect(steps.find((step) => step.uses?.startsWith('actions/checkout@'))?.with?.path).toBe('trusted');
+    expect(steps.filter((step) => step.uses).map((step) => step.uses?.split('@')[0])).toEqual([
+      'actions/checkout',
+      'actions/setup-node',
+    ]);
+    const publish = steps.at(-1)!;
+    expect(publish.env?.GH_PAT_TOKEN).toBe('${{ secrets.GH_PAT_TOKEN }}');
+    expect(publish.if).toBe("steps.proposal.outputs.changed == 'true'");
     expect(JSON.stringify(updater).match(/secrets\.GH_PAT_TOKEN/g)).toHaveLength(1);
-    expect(steps[0].with?.['node-version']).toBe(readFileSync(resolve('.nvmrc'), 'utf8').trim());
+    const uncredentialed = JSON.parse(JSON.stringify(updater)) as Workflow;
+    uncredentialed.jobs.publish.steps!.at(-1)!.env!.GH_PAT_TOKEN = '';
+    expect(hasSecretReference(uncredentialed)).toBe(false);
+    for (const step of steps.filter((step) => step.run)) {
+      expect(step.run).not.toMatch(/npm|npx|git |bash|source|eval|\$\{\{/);
+      expect(step.env?.EXPECTED_BASE).toBe('${{ github.sha }}');
+      expect(step.env?.EXPECTED_RUN).toBe('${{ github.run_id }}');
+      expect(step.env?.EXPECTED_REPOSITORY).toBe('${{ github.repository }}');
+      expect(step.env?.PROPOSAL_FILE).toBe('${{ runner.temp }}/updater-publish/proposal.json');
+    }
+    expect(steps.find((step) => step.id === 'proposal')?.env?.GITHUB_TOKEN).toBe('${{ github.token }}');
+    const upload = generate.steps!.find((step) => step.uses?.startsWith('actions/upload-artifact@'))!;
+    expect(upload.with).toEqual({
+      name: 'create-plugin-proposal',
+      path: '${{ runner.temp }}/updater-output/proposal.json',
+      'if-no-files-found': 'error',
+      'retention-days': 1,
+    });
     const bundle = workflows['bundle-stats.yml'].jobs.compare.steps!.find((step) =>
       step.uses?.startsWith('grafana/plugin-actions/bundle-size@')
     );
     expect(bundle?.with?.['node-version']).toBe(readFileSync(resolve('.nvmrc'), 'utf8').trim());
   });
+
+  it.each(['${{ secrets["TOKEN"] }}', '${{ toJSON(secrets) }}', '${{ SECRETS.TOKEN }}'])(
+    'detects secret expressions beyond dot syntax: %s',
+    (value) => {
+      expect(hasSecretReference({ env: { TOKEN: value } })).toBe(true);
+      expect(hasSecretReference({ secrets: 'inherit' })).toBe(true);
+      expect(hasSecretReference({ run: 'npm run test:secrets' })).toBe(false);
+    }
+  );
 
   it('keeps API reporting read-only without weakening incompatibility failures', () => {
     const step = workflows['is-compatible.yml'].jobs.compatibilitycheck.steps!.find((step) =>

@@ -24,6 +24,6 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Test upstream maintenance tooling offline
-        run: npm run test:upstream
+        run: npm run test:upstream && node --test scripts/updater-isolation.test.mjs
       - name: Validate repository
         run: npm run check

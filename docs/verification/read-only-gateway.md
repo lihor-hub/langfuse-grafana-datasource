@@ -41,6 +41,11 @@ encodings, arbitrary host instrumentation or every deployment topology.
 
 ## Native Grafana gate
 
+The native gate ran on gateway candidate `70402b03b7d9350069b96644ab2109b6c9fe94a6`.
+The subsequent non-rewriting merge of latest main (including PR #77) retained the
+identical companion and frontend module hashes below. That native evidence is
+reused; the integrated full suite and final-head CI were rerun.
+
 A disposable Grafana **13.3.2** installed the built plugin ZIP and reached the
 existing synthetic Langfuse fixture through the real companion. Both containers
 ran non-root on an owned internal network, with no published ports; loopback TCP
@@ -77,10 +82,10 @@ and other worktrees/resources were preserved.
 
 ## Repository gates
 
-Local formatting, lint, types, **496 unit tests / 30 suites**, 23 release/FTP/
+Local formatting, lint, types, **501 unit tests / 30 suites**, 23 release/FTP/
 dependency-tool tests, 10 fixture tests, 17 offline upstream-tool tests, two
 checkpoint-safety tests, five Compose
-configuration tests, 21 companion tests, secret scan, repository/Markdown/link
+configuration tests, 21 companion tests, 45 updater-isolation tests, secret scan, repository/Markdown/link
 checks, build, plugin validation and packaging passed. The PR records the exact
 final-head CI run and its six Grafana host checks separately. Those existing CI
 host tests exercise normal plugin compatibility; the native companion integration

@@ -1,8 +1,8 @@
 # ADR-0005: An optional external read-only gateway
 
 Status: Accepted seam selection by the maintainer in the implementation session;
-implementation and verification remain subject to review. ADR-0004 is reserved
-by the independent updater-isolation PR #77.
+implementation and verification remain subject to review. ADR-0004 records the
+independent updater isolation merged in PR #77.
 
 Grafana's generic authenticated data proxy does not enforce the frontend's
 read-only interface (ADR-0001 and the approved specification). Deployers needing

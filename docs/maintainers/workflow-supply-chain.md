@@ -2,7 +2,7 @@
 
 ## Scope and verification
 
-All six checked-in workflows pin external action/reusable-workflow `uses`
+All seven checked-in workflows pin external action/reusable-workflow `uses`
 references to full commit SHAs, with reviewed version comments. The validator
 container is pinned by OCI digest. This is reference hardening, not a claim
 that external code is sandboxed, fully audited or free of vulnerabilities.
@@ -16,20 +16,19 @@ cross-checked against their corresponding versioned tags. Existing pinned
 Grafana/Go action commits were checked too. The machine-readable review inventory
 is [`workflow-pins.json`](../../tests/configuration/workflow-pins.json).
 
-| Action                                        | Reviewed upstream version     | Commit                                     |
-| --------------------------------------------- | ----------------------------- | ------------------------------------------ |
-| `actions/checkout`                            | `v7.0.1` (existing `v7`)      | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
-| `actions/setup-node`                          | `v7.1.0`                      | `949feb2413d6458794dcd2491c4babbbce0c15c1` |
-| `actions/setup-go`                            | `v7.1.0` (existing `v7`)      | `d8cbb8045d7f43706b9177cceb36c1f91a6644d5` |
-| `actions/upload-artifact`                     | `v7.0.2` (existing `v7`)      | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
-| `actions/download-artifact`                   | `v8.0.2` (existing `v8`)      | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
-| `grafana/plugin-actions/create-plugin-update` | `create-plugin-update/v2.1.1` | `bdc3fc5420eca6f498629a8f5d1f43abf0b8ec26` |
-| `grafana/plugin-actions/e2e-version`          | `e2e-version/v4.0.1`          | `e7022755532ccbdcd470c999be9155e7d257dd8a` |
-| `grafana/plugin-actions/wait-for-grafana`     | `wait-for-grafana/v1.0.5`     | `4205a0824a13b71fdb9b9b49f28f5f72b754f81f` |
-| `grafana/plugin-actions/bundle-size`          | `bundle-size/v1.1.2`          | `dfa9631cf7a2077d75d1d374935813156a770419` |
-| `grafana/plugin-actions/is-compatible`        | `is-compatible/v1.1.0`        | `3ead4fe1bf6b7b8f6905513d0b8c986f4bc4754a` |
-| `golangci/golangci-lint-action`               | `v9.3.0`                      | `ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a` |
-| `magefile/mage-action`                        | `v4.0.0`                      | `a662bd8c29d8106879588cfff83b2faf6e6f59db` |
+| Action                                    | Reviewed upstream version | Commit                                     |
+| ----------------------------------------- | ------------------------- | ------------------------------------------ |
+| `actions/checkout`                        | `v7.0.1` (existing `v7`)  | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| `actions/setup-node`                      | `v7.1.0`                  | `949feb2413d6458794dcd2491c4babbbce0c15c1` |
+| `actions/setup-go`                        | `v7.1.0` (existing `v7`)  | `d8cbb8045d7f43706b9177cceb36c1f91a6644d5` |
+| `actions/upload-artifact`                 | `v7.0.2` (existing `v7`)  | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
+| `actions/download-artifact`               | `v8.0.2` (existing `v8`)  | `9000827ccba6bdab643e8b6fd33ac0654aef8333` |
+| `grafana/plugin-actions/e2e-version`      | `e2e-version/v4.0.1`      | `e7022755532ccbdcd470c999be9155e7d257dd8a` |
+| `grafana/plugin-actions/wait-for-grafana` | `wait-for-grafana/v1.0.5` | `4205a0824a13b71fdb9b9b49f28f5f72b754f81f` |
+| `grafana/plugin-actions/bundle-size`      | `bundle-size/v1.1.2`      | `dfa9631cf7a2077d75d1d374935813156a770419` |
+| `grafana/plugin-actions/is-compatible`    | `is-compatible/v1.1.0`    | `3ead4fe1bf6b7b8f6905513d0b8c986f4bc4754a` |
+| `golangci/golangci-lint-action`           | `v9.3.0`                  | `ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a` |
+| `magefile/mage-action`                    | `v4.0.0`                  | `a662bd8c29d8106879588cfff83b2faf6e6f59db` |
 
 Review a future update using the official repository, not an arbitrary fork or
 an unverified copied SHA. Resolve the tag using `gh api
@@ -73,23 +72,36 @@ No validator credentials are provided.
 
 ## Minimum authority, especially the updater
 
-| Workflow                                           | Explicit `GITHUB_TOKEN` permissions                       | Reason                                                                                                                       |
-| -------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| CI, unsigned release, readiness, API compatibility | `contents: read`                                          | Checkout/read checks only; no signing or publication permissions. API compatibility comments stay disabled.                  |
-| Create Plugin Update                               | `contents: read`                                          | Its internal checkout uses the default token; branch/commit/PR writes use the separate supplied PAT.                         |
-| Bundle Stats                                       | `contents: read`, `actions: read`, `pull-requests: write` | Reads the main-run stats artifact and creates/updates/deletes its PR report comments. No contents/workflows write is needed. |
+| Workflow                                           | Explicit `GITHUB_TOKEN` permissions                                              | Reason                                                                                                                       |
+| -------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| CI, unsigned release, readiness, API compatibility | `contents: read`                                                                 | Checkout/read checks only; no signing or publication permissions. API compatibility comments stay disabled.                  |
+| Create Plugin Update                               | Generation: `contents: read`; fresh publisher: `contents: read`, `actions: read` | Fresh exact-base checkouts; publisher reads same-run artifact. Only its final trusted step receives the separate PAT.        |
+| Bundle Stats                                       | `contents: read`, `actions: read`, `pull-requests: write`                        | Reads the main-run stats artifact and creates/updates/deletes its PR report comments. No contents/workflows write is needed. |
 
-The updater's pinned
-[`action.yml`](https://github.com/grafana/plugin-actions/blob/bdc3fc5420eca6f498629a8f5d1f43abf0b8ec26/create-plugin-update/action.yml)
-was inspected. It checks out the base branch without persisted credentials,
-runs create-plugin updates, creates/updates an update branch, uses GraphQL
-`createCommitOnBranch` for changed files, and creates/edits the PR. Changed files
-can include `.github/workflows`; dropping the PAT's workflow-write permission
-would break that intended operation. There is no supported input to restrict
-its changed-file set to exclude workflows. The PAT is only an action input,
-not a workflow/job-wide environment variable; it is used by the upstream action
-as `GH_TOKEN` for its GitHub API steps. This reduces ambient exposure but does
-**not** isolate it from code running earlier in the same job.
+The updater now uses repository-owned modules and two fresh GitHub-hosted jobs,
+not the upstream updater composite. Generation is a same-commit local reusable
+workflow called without passed/inherited secrets or an environment secret store;
+its implicit `GITHUB_TOKEN` is read-only. This uses GitHub's explicit reusable
+workflow secret-passing contract, not just omission of token environment variables. See [ADR-0004](../adr/0004-isolate-create-plugin-publication.md)
+for the decision and [updater isolation](updater-isolation.md) for the data
+contract, review policy, limits and recovery. The generator resolves an exact
+create-plugin version and verifies registry SHA512 tarball integrity before
+execution. It receives no PAT, persisted checkout credentials or npm credentials;
+subprocess environments exclude runner command files and tokens.
+
+The publisher checks out the workflow's exact main SHA in a separate workspace.
+It performs no npm install/test, generated imports, shell-source, hooks or Git
+patch application. It validates raw artifact bytes **without extracting paths**,
+then validates provenance and original blobs independently against GitHub.
+Only its final step explicitly maps `GH_PAT_TOKEN` into the environment. The
+entire publisher job, Actions and runner context remain credential-trusted;
+step environment scoping is not execution isolation. Validated file contents are sent
+as API data using an expected-head commit operation and a fixed branch. Only a
+draft, human-reviewed PR is created. Sensitive scaffold workflows are explicitly
+allowlisted and restricted to immutable action-pin/comment edits preserving all
+other trusted base bytes; drafts alone do not prevent pre-review workflow runs.
+Dropping workflow-write permission would break those bounded pin proposals.
+Job `GITHUB_TOKEN` permissions do not constrain the separate PAT.
 
 For a maintainer-managed `GH_PAT_TOKEN`, the required configuration is:
 
@@ -124,20 +136,19 @@ do not disable or leave broken automation as a substitute.
 ## Residual executable and dependency risk
 
 A SHA pin fixes the action checkout, not everything it later downloads or runs.
-In particular the pinned updater still references a tagged
-`package-manager-detect` child action and runs `@grafana/create-plugin@latest`
-for update discovery. Its update operation intentionally changes generated
-workflow/configuration files. A compromised child/package or malicious checked-out
-code can affect the same job and its later credential use. Bundle/API actions
-also install dependencies or fetch current API tooling; the API compatibility
-action retains its own Node 22 tool environment. This PR does not vendor/fork
-upstream composites, make their dependency resolution hermetic, or sandbox them.
-Treat the credentialed updater as trusted code with explicit residual authority.
+The dynamic updater package and its transitive dependencies remain untrusted
+code, but execute only in the disposable PAT-free generation job. Registry
+SHA512 integrity is not independent signature/attestation verification, nor a
+claim that a package is safe. The publisher is trusted code and its standing
+PAT retains write authority. Allowed generated configuration/workflow/dependency
+proposals can still be harmful; draft status, human review and ordinary PR
+checks are essential. An allowlist is not semantic program verification.
 
-The updater and bundle reporter now receive their supported `node-version: '24'`
-input to match `.nvmrc` and this repository's `>=24.15.0 <25` engine rather than
-their Node 20/22 defaults. No action version, Node engine floor or lockfile is
-changed. Normal build/test setup still reads `.nvmrc`; exact CI results remain
+Bundle/API actions also install dependencies or fetch current API tooling; the
+API compatibility action retains its own Node 22 tool environment. This work
+does not make their resolution hermetic or change their existing authority.
+The updater jobs and bundle reporter use Node 24 to match `.nvmrc` and the
+repository's `>=24.15.0 <25` engine. No Node floor or plugin lockfile is changed. Normal build/test setup still reads `.nvmrc`; exact CI results remain
 the compatibility evidence. Dynamic E2E host resolution and existing backend
 helper-tool version inputs are intentionally unchanged, not silently declared
 immutable by this action/container pin policy.
@@ -163,7 +174,11 @@ or credentialed updater is executed by the unit test.
 Tests also enforce explicit effective token permissions without job escalation,
 non-persisted checkout credentials, updater-only PAT references and manual/monthly
 triggers, disabled API comments, and compatible updater/bundle Node inputs.
-Positive/negative fixture cases protect the policy itself. Tests first failed
+`scripts/updater-isolation.test.mjs` additionally runs under native Node in CI
+and readiness, using malicious JSON/ZIP fixtures and a deterministic injected
+GitHub transport without credentials or remote writes. See its focused guide
+for the positive and negative isolation cases. Positive/negative fixtures
+protect the policy itself. Tests first failed
 against the previous workflows, then passed after hardening. The PR records the
 exact final-head six-Grafana-host CI, bundle comparison, API and readiness results.
 No signing/release dispatch, tag, merge, credential change or protection change
