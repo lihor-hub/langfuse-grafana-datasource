@@ -45,6 +45,8 @@ jobs:
         run: npm run lint
       - name: Unit tests
         run: npm run test:ci
+      - name: Test optional gateway with disposable loopback fixtures
+        run: npm run test:gateway
       - name: Build frontend
         run: npm run build
 
