@@ -6,11 +6,5 @@ if [ "${DEV}" = "false" ]; then
 fi
 echo "Starting development mode"
 
-if grep -i -q alpine /etc/issue; then
-    exec /usr/bin/supervisord -c /etc/supervisord.conf
-elif grep -i -q ubuntu /etc/issue; then
-    exec /usr/bin/supervisord -c /etc/supervisor/supervisord.conf
-else
-    echo 'ERROR: Unsupported base image'
-    exit 1
-fi
+# Use the same dedicated, non-root configuration on supported base images.
+exec /usr/bin/supervisord -c /etc/supervisord.conf

@@ -3,16 +3,16 @@ ARG grafana_image=grafana-enterprise
 
 FROM grafana/${grafana_image}:${grafana_version}
 
-ARG anonymous_auth_enabled=true
+ARG anonymous_auth_enabled=false
 ARG development=false
 ARG TARGETARCH
 
 
 ENV DEV "${development}"
 
-# Make it as simple as possible to access the grafana instance for development purposes
-# Do NOT enable these settings in a public facing / production grafana instance
-ENV GF_AUTH_ANONYMOUS_ORG_ROLE "Admin"
+# Local development only: sign in normally; anonymous viewing requires explicit opt-in.
+# Never expose this unsigned development image as a public/production service.
+ENV GF_AUTH_ANONYMOUS_ORG_ROLE "Viewer"
 ENV GF_AUTH_ANONYMOUS_ENABLED "${anonymous_auth_enabled}"
 ENV GF_AUTH_BASIC_ENABLED "false"
 # Set development mode so plugins can be loaded without the need to sign
@@ -40,8 +40,7 @@ RUN if [ "${development}" = "true" ]; then \
     fi \
     fi
 
-COPY supervisord/supervisord.conf /etc/supervisor.d/supervisord.ini
-COPY supervisord/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+COPY supervisord/supervisord.conf /etc/supervisord.conf
 
 
 
@@ -51,4 +50,7 @@ RUN sed -i 's|</body>|<script src="http://localhost:35729/livereload.js"></scrip
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
+
+# Build-time package installation/index injection needs root; runtime does not.
+USER 472
 ENTRYPOINT ["/entrypoint.sh"]
