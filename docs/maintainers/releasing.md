@@ -102,7 +102,21 @@ npm run e2e
 archive-file and secret checks. It does not replace Grafana's upstream plugin
 validator. CI runs the upstream metadata analyzer in Docker against the exact
 unsigned archive; retain the validator version and output for a release. Stop
-on blocking findings. Keep caches outside the checkout so Markdown checks do
+on blocking findings.
+
+Before publishing, also run the **full validator with the source code**, as
+Grafana does for a submission. Without `-sourceCodeUri` it skips the lockfile
+vulnerability scan, which blocked the 0.2.2 submission. Repeat it on the release
+day, because new advisories appear independently of code changes:
+
+```bash
+podman run --rm -v "$PWD/artifacts/<id>-<version>.zip:/archive.zip:ro,Z" \
+  docker.io/grafana/plugin-validator-cli:latest \
+  -sourceCodeUri https://github.com/lihor-hub/langfuse-grafana-datasource/tree/<commit> \
+  /archive.zip
+```
+
+Keep caches outside the checkout so Markdown checks do
 not traverse downloaded package documentation.
 
 `npm run package` uses system `zip`, sorted entries, fixed 1980 UTC timestamps
@@ -245,8 +259,7 @@ After authorization:
 1. Apply and test the settings in [GitHub repository settings](github-settings.md).
 2. Make the repository public and immediately confirm private vulnerability
    reporting, secret scanning, push protection, Issues, and the `main` ruleset.
-3. Remove the private-repository URL exceptions from
-   `.markdown-link-check.json`, then verify the live Issues, Security, and
+3. Run `npm run check:links` and verify the live Issues, Security, and
    changelog comparison links.
 4. Only after explicit approval, create/push the version tag from the reviewed
    commit. The unsigned workflow checks that the tag matches `package.json`.

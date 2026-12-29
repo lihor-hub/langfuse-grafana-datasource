@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## Unreleased
 
+## 0.2.3 (2026-12-29)
+
+### Security
+
+- Update development dependencies with published critical and high severity
+  advisories: cross-spawn, domutils, parse5, websocket-driver, DOMPurify and
+  PapaParse. None of them are bundled in the plugin archive, and plugin
+  behavior is unchanged from 0.2.2.
+
 ## 0.2.2 (2026-12-29)
 
 ### Changed
