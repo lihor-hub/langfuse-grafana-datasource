@@ -112,9 +112,14 @@ day, because new advisories appear independently of code changes:
 ```bash
 podman run --rm -v "$PWD/artifacts/<id>-<version>.zip:/archive.zip:ro,Z" \
   docker.io/grafana/plugin-validator-cli:latest \
-  -sourceCodeUri https://github.com/lihor-hub/langfuse-grafana-datasource/tree/<commit> \
+  -sourceCodeUri https://github.com/lihor-hub/langfuse-grafana-datasource/tree/main \
   /archive.zip
 ```
+
+The URL must name a branch or tag; the validator cannot fetch a commit hash.
+Confirm that `main` is the release commit, and that the output contains
+`Scanned .../package-lock.json`. If it says `couldn't get source code`, the scan
+was skipped even though the exit status is 0.
 
 Keep caches outside the checkout so Markdown checks do
 not traverse downloaded package documentation.
