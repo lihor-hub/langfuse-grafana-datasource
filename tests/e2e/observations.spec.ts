@@ -154,3 +154,51 @@ test('Explore defaults observations to logs and supports body and table switchin
   const definition = JSON.parse(await editor.getByRole('textbox', { name: 'Observation query (JSON)' }).inputValue());
   expect(definition).toMatchObject({ format: 'table', logBody: 'output', fieldGroups: ['basic', 'io'], ceiling: 3 });
 });
+
+// Grafana 12.3 to 13.0 crash the Explore page on this interaction, which is why
+// plugin.json requires 13.1.0. Keep it running on the declared minimum version.
+test('changing dropdowns in Explore keeps the page and query editor usable', async ({
+  page,
+  explorePage,
+  readProvisionedDataSource,
+}) => {
+  const datasource = await readProvisionedDataSource({ fileName: 'datasources.yml' });
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  const panes = {
+    dropdowns: {
+      datasource: datasource.uid,
+      queries: [
+        {
+          refId: 'A',
+          datasource: { uid: datasource.uid, type: 'lihorhub-langfuse-datasource' },
+          kind: 'observations',
+          observationsQuery: JSON.stringify({ fieldGroups: ['basic', 'io'], logBody: 'output', ceiling: 3 }),
+        },
+      ],
+      range: { from: '1785927600000', to: '1785931200000' },
+    },
+  };
+  await page.goto(`/explore?schemaVersion=1&panes=${encodeURIComponent(JSON.stringify(panes))}&orgId=1`);
+  const editor = explorePage.getQueryEditorRow('A');
+  const kind = editor.getByRole('combobox').nth(0);
+  const logsFormat = editor.getByRole('button', { name: 'Logs', exact: true });
+  // Allow for a cold Explore load before interacting with the editor.
+  await expect(logsFormat).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 });
+
+  for (const label of ['Scores (table)', 'Aggregate metrics', 'Observations (table / logs)']) {
+    await kind.click();
+    await page.getByRole('option', { name: label, exact: true }).click();
+    await expect(kind).toHaveValue(label);
+    await expect(page.getByText('An unexpected error happened', { exact: false })).not.toBeVisible();
+  }
+
+  // The observation draft survives switching away and back.
+  await expect(logsFormat).toHaveAttribute('aria-pressed', 'true');
+  const body = editor.getByRole('combobox').nth(1);
+  await body.click();
+  await page.getByRole('option', { name: 'statusMessage', exact: true }).click();
+  await expect(body).toHaveValue('statusMessage');
+  await expect(logsFormat).toHaveAttribute('aria-pressed', 'true');
+  expect(pageErrors).toEqual([]);
+});

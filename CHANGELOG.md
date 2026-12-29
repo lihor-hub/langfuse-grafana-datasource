@@ -9,6 +9,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## Unreleased
 
+## 0.2.2 (2026-12-29)
+
+### Changed
+
+- Require Grafana 13.1.0 or newer. On Grafana 12.3 to 13.0, a Grafana bug
+  crashes Explore when a query editor dropdown such as Query kind changes.
+  Upgrade Grafana before installing this version; 0.2.1 and earlier declared a
+  12.3.0 minimum. Langfuse requirements are unchanged.
+
 ### Added
 
 - Add an optional, separately operated Node read-only gateway with independent
@@ -24,6 +33,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Use an absolute README link to the gateway guide so it works in the catalog.
 - Keep the development Grafana listener on loopback and require sign-in by
   default. Explicit anonymous development access is Viewer-only. Run Grafana
   and its development supervisor as a non-root user with read-only plugin and

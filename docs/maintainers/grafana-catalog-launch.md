@@ -57,7 +57,7 @@ The verified `src/plugin.json` should contain:
 | Name               | `Langfuse`                                                                                     |
 | Description        | `Explore Langfuse metrics, observations, and scores in Grafana.`                               |
 | Keywords           | `langfuse`, `observability`, `llm`, `monitoring`, `traces`, `metrics`, `scores`, `data-source` |
-| Grafana dependency | The tested minimum version, planned as `>=12.3.0`                                              |
+| Grafana dependency | The tested minimum version, `>=13.1.0`                                                         |
 | Logos              | Light and dark SVG assets legible at catalog-card size                                         |
 | Links              | Documentation, repository, issues, Apache-2.0 license                                          |
 | Screenshots        | Three to five verified images with concise descriptive captions                                |

@@ -31,7 +31,7 @@ body:
     id: grafana-version
     attributes:
       label: Grafana version
-      placeholder: 12.3.0
+      placeholder: 13.1.0
     validations:
       required: true
   - type: input

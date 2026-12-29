@@ -21,7 +21,7 @@ describe('repository configuration', () => {
     expect(workflow).not.toMatch(/LANGFUSE_E2E_SECRET=(?:sk-|['"]?[A-Za-z0-9]{32,})/);
   });
 
-  it('builds release metadata for version 0.2.1 with the canonical repository and plugin ID', () => {
+  it('builds release metadata for version 0.2.2 with the canonical repository and plugin ID', () => {
     const repositoryUrl = 'https://github.com/lihor-hub/langfuse-grafana-datasource';
     const packageJson = JSON.parse(repositoryFile('package.json')) as {
       version: string;
@@ -36,10 +36,11 @@ describe('repository configuration', () => {
       info: { links: Array<{ name: string; url: string }>; version: string };
     };
 
-    expect(packageJson.version).toBe('0.2.1');
+    expect(packageJson.version).toBe('0.2.2');
     expect(packageJson.repository).toEqual({ type: 'git', url: `${repositoryUrl}.git` });
-    expect(packageLock.version).toBe('0.2.1');
-    expect(packageLock.packages[''].version).toBe('0.2.1');
+    expect(packageLock.version).toBe('0.2.2');
+    expect(packageLock.packages[''].version).toBe('0.2.2');
+    expect(repositoryFile('CHANGELOG.md')).toContain('## 0.2.2 (2026-12-29)');
     expect(repositoryFile('CHANGELOG.md')).toContain('## 0.2.1 (2026-11-27)');
     expect(repositoryFile('CHANGELOG.md')).toContain('## 0.2.0 (2026-11-15)');
     expect(repositoryFile('CHANGELOG.md')).toContain('## 0.1.1 (2026-08-06)');
@@ -52,6 +53,24 @@ describe('repository configuration', () => {
         }),
       })
     );
+  });
+
+  it('declares the same Grafana minimum in the manifest and user-facing requirements', () => {
+    const pluginJson = JSON.parse(repositoryFile('src/plugin.json')) as {
+      dependencies: { grafanaDependency: string };
+    };
+
+    // Grafana 12.3 to 13.0 crash in Explore when a query editor dropdown changes.
+    expect(pluginJson.dependencies.grafanaDependency).toBe('>=13.1.0');
+    expect(repositoryFile('README.md')).toContain('- Grafana 13.1.0 or newer');
+    expect(repositoryFile('docs/onboarding.md')).toContain('- Grafana **13.1.0 or newer**');
+    expect(repositoryFile('docs/platform-observability-dashboard.md')).toContain('Grafana 13.1.0 or newer');
+  });
+
+  it('uses only absolute README links, as the Grafana catalog requires', () => {
+    const targets = [...repositoryFile('README.md').matchAll(/\]\(([^)]+)\)/g)].map((match) => match[1]);
+
+    expect(targets.filter((target) => !/^(?:https:\/\/|#)/.test(target))).toEqual([]);
   });
 
   it('checks E2E secret redaction without giving Playwright sensitive matcher operands', () => {

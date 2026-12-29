@@ -9,7 +9,7 @@ export async function validatePlugin(dist, version) {
   assert.equal(manifest.id, 'lihorhub-langfuse-datasource');
   assert.equal(manifest.type, 'datasource');
   assert.equal(manifest.info.version, version);
-  assert.equal(manifest.dependencies.grafanaDependency, '>=12.3.0');
+  assert.equal(manifest.dependencies.grafanaDependency, '>=13.1.0');
   for (const capability of ['backend', 'alerting', 'annotations', 'streaming']) {
     assert(!manifest[capability], `unsupported ${capability}`);
   }

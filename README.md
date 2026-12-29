@@ -6,7 +6,7 @@ by the Grafana data proxy; the browser plugin receives only the proxy URL.
 
 ## Requirements
 
-- Grafana 12.3.0 or newer
+- Grafana 13.1.0 or newer
 - Langfuse v4 with the Metrics v2, Observations v2 and Scores v3 read APIs
 
 ## Platform observability dashboard
@@ -50,7 +50,7 @@ unavailable.
 ## Security model
 
 Deployers needing an enforced method/path boundary may separately operate the
-[optional read-only gateway](docs/maintainers/read-only-gateway.md).
+[optional read-only gateway](https://github.com/lihor-hub/langfuse-grafana-datasource/blob/main/docs/maintainers/read-only-gateway.md).
 It is not a plugin backend or included service. Grafana then holds only gateway
 ingress credentials; operators must remove upstream keys from Grafana and block
 direct network bypass. Allowed result fields are not a privacy boundary.
