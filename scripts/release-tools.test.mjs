@@ -44,7 +44,7 @@ test('unsigned archives are reproducible and reject uncompiled or credential-bea
         metrics: true,
         logs: true,
         info: { version: '0.1.1', logos: {}, screenshots: [] },
-        dependencies: { grafanaDependency: '>=12.3.0' },
+        dependencies: { grafanaDependency: '>=13.1.0' },
       })
     );
     for (const file of ['module.js', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
@@ -67,7 +67,7 @@ test('unsigned archives are reproducible and reject uncompiled or credential-bea
 test('independent input trees normalize creation order, permissions and timestamps with verified ZIP members/checksums', async () => {
   const root = await mkdtemp(join(tmpdir(), 'langfuse-independent-archives-'));
   const id = 'lihorhub-langfuse-datasource';
-  const version = '0.2.1';
+  const version = '0.2.2';
   const files = {
     'plugin.json': JSON.stringify({
       id,
@@ -75,7 +75,7 @@ test('independent input trees normalize creation order, permissions and timestam
       metrics: true,
       logs: true,
       info: { version, logos: { small: 'img/logo.svg' }, screenshots: [] },
-      dependencies: { grafanaDependency: '>=12.3.0' },
+      dependencies: { grafanaDependency: '>=13.1.0' },
       includes: [{ type: 'dashboard', path: 'dashboards/synthetic.json' }],
     }),
     'module.js': '/* compiled synthetic module */',
@@ -120,7 +120,7 @@ test('independent input trees normalize creation order, permissions and timestam
     await assert.rejects(packagePlugin(join(root, 'input-0'), join(root, 'missing'), version), /missing archive asset/);
     await symlink(join(root, 'input-1/img/logo.svg'), join(root, 'input-0/img/logo.svg'));
     await assert.rejects(packagePlugin(join(root, 'input-0'), join(root, 'linked'), version), /symlink not allowed/);
-    await assert.rejects(packagePlugin(join(root, 'input-1'), join(root, 'version'), '0.2.2'));
+    await assert.rejects(packagePlugin(join(root, 'input-1'), join(root, 'version'), `${version}-mismatch`));
   } finally {
     await rm(root, { recursive: true, force: true });
   }

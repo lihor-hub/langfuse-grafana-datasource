@@ -284,7 +284,7 @@ try {
         throw new Error('Use a fresh installation directory; do not overwrite a mounted plugin');
       }
       mkdirSync(installation, { mode: 0o700 });
-      execFileSync('unzip', ['-q', 'artifacts/lihorhub-langfuse-datasource-0.2.1.zip', '-d', installation], {
+      execFileSync('unzip', ['-q', 'artifacts/lihorhub-langfuse-datasource-0.2.2.zip', '-d', installation], {
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       volume('grafana');

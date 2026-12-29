@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-21
+- Amended: 2026-12-29 (Grafana minimum raised to 13.1.0)
 
 ## Context
 
@@ -34,6 +35,17 @@ CI's browser test matrix, which runs from the declared minimum Grafana version
 through the latest, provides the compatibility evidence. If it fails on a React
 18 host, raise `grafanaDependency` deliberately instead of weakening the test
 matrix.
+
+## Amendment: Grafana 13.1.0 minimum
+
+Grafana's catalog review found that changing a query editor dropdown in Explore
+crashes the page on Grafana 12.3 to 13.0. The fault is in Grafana, not in the
+plugin, and does not occur from 13.1.0 on. The plugin therefore declares
+`grafanaDependency: ">=13.1.0"`, replacing the 12.3.0 minimum above.
+
+Grafana 13.1 still provides React 18, so the compatibility rules in this record
+continue to apply. A browser test changes these dropdowns in Explore on every
+Grafana version in the CI matrix.
 
 ## Consequences
 

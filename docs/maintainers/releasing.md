@@ -63,7 +63,7 @@ do not reuse an already published version.
    leading `v`.
 3. Confirm the minimum Grafana dependency and Langfuse v4 requirement match the
    README and compatibility documentation.
-4. Run the complete end-to-end suite on a pinned Grafana 12.3 patch and the
+4. Run the complete end-to-end suite on a pinned Grafana 13.1 patch and the
    pinned current supported image, plus every image in CI. Retain exact image
    versions/digests with the candidate evidence; nightly is extra evidence,
    not a replacement for a pinned current version.

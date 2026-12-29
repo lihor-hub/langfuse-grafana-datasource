@@ -15,7 +15,7 @@ Use Explore to test individual observations/logs and score queries.
 ## Requirements and installation
 
 - Langfuse **server v4**; v3 and legacy endpoints are not supported.
-- Grafana **12.3 or newer**. Use the exact minimum/current images verified by the
+- Grafana **13.1.0 or newer**. Use the exact minimum/current images verified by the
   release candidate's CI matrix, not an untested interpretation of the floor.
 - Development: Node 24.15.0 or newer within 24.x (see `.nvmrc`), npm,
   Docker Compose, and `zip` for packaging.

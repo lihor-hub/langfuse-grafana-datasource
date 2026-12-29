@@ -111,7 +111,7 @@ upstream response.
 
 ## Current limits and safety
 
-- Requires Langfuse v4 and Grafana 12.3 or newer; verify the release candidate's
+- Requires Langfuse v4 and Grafana 13.1.0 or newer; verify the release candidate's
   supported version matrix before production use.
 - Aggregate queries only in this slice: no individual observation/score table,
   logs, histogram output, guided builder, or trace-link drill-down yet.
