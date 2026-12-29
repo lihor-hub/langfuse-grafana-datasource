@@ -1,7 +1,7 @@
 # Bounded dependency security remediation
 
-For the **2026-11-29 current assessment**, see
-[the latest scoped remediation and residual triage](#2026-11-29-scoped-remediation-and-residual-triage).
+For the **2026-12-29 current assessment**, see
+[the catalog submission remediation](#2026-12-29-catalog-submission-remediation).
 Earlier counts, package versions, and validation runs below are historical,
 not the current candidate's security status.
 
@@ -418,3 +418,31 @@ this tooling-only change. The PR's final-head Grafana E2E matrix and auxiliary
 checks are the required new candidate evidence; local checks do not replace
 them. No signing, tags, publication, release, merge, or protection changes are
 authorized by this remediation.
+
+## 2026-12-29 catalog submission remediation
+
+Grafana's automated check rejected the 0.2.2 submission because its lockfile
+contained two critical and twelve high severity advisories. All affected
+packages are test, lint or build tools. None are bundled in the plugin archive.
+
+| Package          | Before | After   | How                                         |
+| ---------------- | ------ | ------- | ------------------------------------------- |
+| cross-spawn      | 7.0.6  | 7.1.2   | Update within the declared range            |
+| websocket-driver | 0.7.5  | 0.8.3   | Update within the declared range            |
+| DOMPurify        | 3.4.18 | 3.5.2   | Update within the declared range            |
+| PapaParse        | 5.5.3  | 5.7.2   | Update within the declared range            |
+| parse5           | 7.3.0  | 8.1.1   | Override scoped to `jest-environment-jsdom` |
+| domutils         | 3.2.2  | removed | `markdown-link-check` replaced (see below)  |
+
+- The latest `jest-environment-jsdom` still requires jsdom 26 and parse5 7. The
+  parse5 8 override is covered by a jsdom parsing and serialization test and by
+  the whole Jest suite. Remove it when Jest supports a fixed parse5 natively.
+- `markdown-link-check` depends on `cheerio`, whose latest release needs
+  domutils 3 and does not work with the fixed version 4. It is replaced by
+  `scripts/check-links.mjs`, which uses the same `link-check` HTTP checker with
+  `markdown-it`. Both were already in the lockfile.
+
+`npm audit` still reports `react-router` 6 through `@grafana/ui`, now with high
+severity advisories. The disposition of the
+[host-SDK React Router blocker](#residual-blocker-host-sdk-react-router-6) is
+unchanged: the plugin does not bundle it, and it can only be fixed upstream.

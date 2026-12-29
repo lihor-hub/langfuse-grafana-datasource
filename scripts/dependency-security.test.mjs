@@ -23,6 +23,12 @@ test('every installed instance retains the reviewed advisory fixes and supported
     glob: '>=14.0.6',
     i18next: '>=26.3.4',
     katex: '>=0.18.2',
+    'cross-spawn': '>=7.1.1',
+    dompurify: '>=3.5.0',
+    domutils: '>=4.1.0',
+    papaparse: '>=5.7.1',
+    parse5: '>=8.1.1',
+    'websocket-driver': '>=0.8.3',
   };
   for (const [path, pkg] of Object.entries(lock.packages)) {
     const name = path.split('node_modules/').at(-1);
@@ -145,4 +151,16 @@ test('pseudo postprocessor works with the same fixed i18next instance family Gra
   assert(translated.startsWith('[') && translated.endsWith(']'));
   pseudo.configurePseudo({ enabled: false });
   assert.equal(i18next.t('greeting'), 'Hello world');
+});
+
+test('jsdom parses and serializes documents, templates and surrogate pairs with the fixed parse5', () => {
+  const { JSDOM } = consumer('jest-environment-jsdom')('jsdom');
+  const { document } = new JSDOM(
+    '<!doctype html><p title="a&quot;b">\u{1F600} &amp; ok</p><template><b>t</b></template>'
+  ).window;
+  assert.equal(document.querySelector('p').textContent, '\u{1F600} & ok');
+  assert.equal(document.querySelector('p').outerHTML, '<p title="a&quot;b">\u{1F600} &amp; ok</p>');
+  assert.equal(document.querySelector('template').content.querySelector('b').textContent, 't');
+  document.body.innerHTML = '<table><tr><td>1</table>';
+  assert.equal(document.body.innerHTML, '<table><tbody><tr><td>1</td></tr></tbody></table>');
 });

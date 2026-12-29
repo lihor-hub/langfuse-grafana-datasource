@@ -21,7 +21,7 @@ const secretFree = (value) => secretChecks.every((safe) => safe(value));
 const uid = 'local-real-checkpoint';
 let phase = 'initialize';
 let browser;
-const evidence = { versions: { langfuse: '4.88.0', grafana: '13.3.2', plugin: '0.2.2' }, images: state.images };
+const evidence = { versions: { langfuse: '4.88.0', grafana: '13.3.2', plugin: '0.2.3' }, images: state.images };
 const request = async (url, options = {}) => fetch(url, { ...options, signal: AbortSignal.timeout(30000) });
 const check = (condition) => assert(Boolean(condition), `Checkpoint assertion failed (${phase}).`);
 const phaseStart = (value) => {
@@ -288,7 +288,7 @@ try {
   evidence.pluginSourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   evidence.moduleSha256 = createHash('sha256').update(readFileSync('dist/module.js')).digest('hex');
   check(browserModuleSha256 === evidence.moduleSha256);
-  const archive = 'artifacts/lihorhub-langfuse-datasource-0.2.2.zip';
+  const archive = 'artifacts/lihorhub-langfuse-datasource-0.2.3.zip';
   const packagedModule = execFileSync('unzip', ['-p', archive, 'lihorhub-langfuse-datasource/module.js']);
   check(createHash('sha256').update(packagedModule).digest('hex') === evidence.moduleSha256);
   evidence.archiveSha256 = createHash('sha256').update(readFileSync(archive)).digest('hex');

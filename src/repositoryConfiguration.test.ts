@@ -21,7 +21,7 @@ describe('repository configuration', () => {
     expect(workflow).not.toMatch(/LANGFUSE_E2E_SECRET=(?:sk-|['"]?[A-Za-z0-9]{32,})/);
   });
 
-  it('builds release metadata for version 0.2.2 with the canonical repository and plugin ID', () => {
+  it('builds release metadata for version 0.2.3 with the canonical repository and plugin ID', () => {
     const repositoryUrl = 'https://github.com/lihor-hub/langfuse-grafana-datasource';
     const packageJson = JSON.parse(repositoryFile('package.json')) as {
       version: string;
@@ -36,10 +36,11 @@ describe('repository configuration', () => {
       info: { links: Array<{ name: string; url: string }>; version: string };
     };
 
-    expect(packageJson.version).toBe('0.2.2');
+    expect(packageJson.version).toBe('0.2.3');
     expect(packageJson.repository).toEqual({ type: 'git', url: `${repositoryUrl}.git` });
-    expect(packageLock.version).toBe('0.2.2');
-    expect(packageLock.packages[''].version).toBe('0.2.2');
+    expect(packageLock.version).toBe('0.2.3');
+    expect(packageLock.packages[''].version).toBe('0.2.3');
+    expect(repositoryFile('CHANGELOG.md')).toContain('## 0.2.3 (2026-12-29)');
     expect(repositoryFile('CHANGELOG.md')).toContain('## 0.2.2 (2026-12-29)');
     expect(repositoryFile('CHANGELOG.md')).toContain('## 0.2.1 (2026-11-27)');
     expect(repositoryFile('CHANGELOG.md')).toContain('## 0.2.0 (2026-11-15)');

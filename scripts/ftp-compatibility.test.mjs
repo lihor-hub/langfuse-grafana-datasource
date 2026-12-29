@@ -6,14 +6,10 @@ import { createServer } from 'node:net';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
-// Resolve the real FTP adapter through each remaining proxy-tooling chain.
+// Resolve the real FTP adapter through the remaining proxy-tooling chain.
 // sign-plugin v4 no longer supplies a root-hoisted get-uri dependency.
 const require = createRequire(import.meta.url);
-const markdownEntry = require.resolve('markdown-link-check');
-const callers = [
-  ['markdown-link-check', markdownEntry],
-  ['link-check', createRequire(markdownEntry).resolve('link-check')],
-].map(([name, entry]) => {
+const callers = [['link-check', require.resolve('link-check')]].map(([name, entry]) => {
   let callerRequire = createRequire(entry);
   for (const dependency of ['proxy-agent', 'pac-proxy-agent']) {
     callerRequire = createRequire(callerRequire.resolve(dependency));

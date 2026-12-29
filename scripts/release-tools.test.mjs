@@ -67,7 +67,7 @@ test('unsigned archives are reproducible and reject uncompiled or credential-bea
 test('independent input trees normalize creation order, permissions and timestamps with verified ZIP members/checksums', async () => {
   const root = await mkdtemp(join(tmpdir(), 'langfuse-independent-archives-'));
   const id = 'lihorhub-langfuse-datasource';
-  const version = '0.2.2';
+  const version = '0.2.3';
   const files = {
     'plugin.json': JSON.stringify({
       id,
